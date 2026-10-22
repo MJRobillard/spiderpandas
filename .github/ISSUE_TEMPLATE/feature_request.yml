@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a new query, strategy or API change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What question are you trying to answer about your graph?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: How you would like to call it, in the style of the existing API.
+      render: python
+  - type: textarea
+    id: scale
+    attributes:
+      label: Scale
+      description: Approximate node and edge counts, and class prevalence, if performance matters.

@@ -1,0 +1,107 @@
+# spiderpandas
+
+[![CI](https://github.com/MJRobillard/spiderpandas/actions/workflows/ci.yml/badge.svg)](https://github.com/MJRobillard/spiderpandas/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Status](https://img.shields.io/badge/status-pre--alpha-orange)
+
+**Selectivity-aware hop queries and graph features for data science.**
+
+*Hunt from the prey, not the web.*
+
+Questions like *which accounts lie within two hops of a known fraud account?*
+or *how far is every node from the nearest dead node?* are expensive when
+answered one candidate at a time, the way a Gremlin traversal runs them. The
+nodes those questions are about, the *anchors*, are usually rare, and it is
+far cheaper to start from them and expand outward. spiderpandas profiles a
+graph's attributes when it is loaded and uses those statistics to choose the
+cheaper direction, for single queries and for whole-graph feature columns.
+
+A spider does not search its whole web for a fly. It feels which threads
+moved and follows them. spiderpandas works the same way.
+
+## Why it works
+
+Searching outward from a set of anchors $S$ scans each edge at most once, regardless of
+how many nodes the question is about. Before the search saturates the graph,
+the work saved relative to per-candidate traversal is
+
+$$
+\frac{W_{\text{per-candidate}}}{W_{\text{from anchors}}}\;\approx\;\frac{m}{\mathrm{vol}_{in}(S)}\;\approx\;\frac{1}{p},
+$$
+
+where $m$ is the number of edges, $\mathrm{vol}_{in}(S)$ is the total
+in-degree of the anchors, and $p$ is their prevalence. All three are computed at
+load time, so the planner knows the expected saving before it runs anything.
+For anchors covering 0.5% of a 10M-edge graph, the estimate is about 200×.
+
+[`docs/theory.md`](docs/theory.md) gives the derivation, the effect of
+heavy-tailed degrees, bidirectional search, and how the same plan maps onto
+index lookups in graph databases such as Amazon Neptune.
+
+## Installation
+
+spiderpandas is not yet published. Install from source:
+
+```bash
+pip install git+https://github.com/MJRobillard/spiderpandas
+```
+
+## Quickstart
+
+```python
+import pandas as pd
+import spiderpandas as spd
+
+edges = pd.DataFrame(
+    {
+        "src": ["Francis", "Reese", "Malcolm", "Dewey"],
+        "dst": ["Reese", "Malcolm", "Dewey", "Jamie"],
+    }
+)
+nodes = pd.DataFrame(
+    {
+        "id": ["Francis", "Reese", "Malcolm", "Dewey", "Jamie"],
+        "in_trouble": [True, True, False, False, False],
+    }
+)
+
+g = spd.Graph.from_pandas(edges, nodes)  # Malcolm is, of course, in the middle
+
+# Select nodes the way you would in pandas: all four forms are equivalent.
+g.members("in_trouble")  # query string, as in DataFrame.eval
+g.members(g.nodes.in_trouble)  # boolean Series indexed by node id
+g.members(spd.cls(in_trouble=True))  # reusable class predicate
+g.members([True, True, False, False, False])  # positional mask
+
+g.stats.classes  # size and edge volume of every attribute value
+g.class_stats("in_trouble")  # count, prevalence, vol_out, vol_in
+g.degree("in")  # Series indexed by node id
+```
+
+Hop queries take their anchors in any of these forms, for example
+`g.distance_to("in_trouble", max_hops=3)`. They arrive in the next milestone,
+along with `has_within`, `count_within` and the feature builder.
+
+## Roadmap
+
+- [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
+- [ ] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
+- [ ] Candidate queries with an adaptive bidirectional planner and `.explain()`
+- [ ] Distinct and walk counts
+- [ ] Benchmarks against NetworkX, networkit and rustworkx; first PyPI release
+- [ ] v0.2: Amazon Neptune / Gremlin backend, GraphBLAS backend
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+development setup and the testing contract every query strategy must meet.
+
+## Citation
+
+If you use spiderpandas in research, please cite it using the metadata in
+[CITATION.cff](CITATION.cff).
+
+## License
+
+[MIT](LICENSE)

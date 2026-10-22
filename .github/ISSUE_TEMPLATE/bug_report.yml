@@ -1,0 +1,28 @@
+name: Bug report
+description: Report incorrect results, crashes or unexpected behavior.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Minimal reproducible example
+      description: The smallest edge and node tables that trigger the problem.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of the command below.
+      placeholder: python -c "import spiderpandas, pandas, numpy, scipy, sys; print(sys.version, spiderpandas.__version__, pandas.__version__, numpy.__version__, scipy.__version__)"
+      render: text
+    validations:
+      required: true

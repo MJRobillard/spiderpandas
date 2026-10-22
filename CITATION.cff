@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "spiderpandas: selectivity-aware hop queries and graph features for data science"
+type: software
+authors:
+  - family-names: Robillard
+    given-names: Matthew
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/MJRobillard/spiderpandas"
+license: MIT
+keywords:
+  - graph
+  - pandas
+  - breadth-first search
+  - query planning
+  - feature engineering

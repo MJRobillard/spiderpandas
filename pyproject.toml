@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spiderpandas"
+dynamic = ["version"]
+description = "Selectivity-aware hop queries and graph features for data science, built on pandas and sparse matrices."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Matthew Robillard" }]
+keywords = ["graph", "pandas", "bfs", "feature-engineering", "query-planning", "neptune"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "pandas>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/MJRobillard/spiderpandas"
+Documentation = "https://github.com/MJRobillard/spiderpandas/tree/main/docs"
+Issues = "https://github.com/MJRobillard/spiderpandas/issues"
+Changelog = "https://github.com/MJRobillard/spiderpandas/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "hypothesis>=6.100",
+    "networkx>=3.2",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pandas-stubs>=2.2",
+    "scipy-stubs>=1.14",
+    "pre-commit>=3.8",
+]
+
+[tool.hatch.version]
+path = "src/spiderpandas/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spiderpandas"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["PLAN.md", ".github"]
+
+[tool.pytest.ini_options]
+testpaths = ["src", "tests"]
+addopts = "-q --doctest-modules"
+doctest_optionflags = ["NORMALIZE_WHITESPACE"]
+
+[tool.coverage.run]
+source = ["spiderpandas"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY", "D"]
+ignore = ["D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+"benchmarks/**" = ["D"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["spiderpandas", "oracle", "strategies"]
