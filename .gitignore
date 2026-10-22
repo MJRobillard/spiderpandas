@@ -15,3 +15,6 @@ htmlcov/
 
 # Private planning notes
 PLAN.md
+
+# Downloaded benchmark datasets
+benchmarks/data/

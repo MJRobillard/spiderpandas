@@ -129,6 +129,13 @@ strategies and bidirectional mixes per query, the planner is on average
 configurations. See [`docs/theory.md`](docs/theory.md),
 `benchmarks/bench_direction.py` and `benchmarks/bench_planner.py`.
 
+Against other Python graph libraries, on the same queries with every answer
+checked for agreement, spiderpandas is 1.1-4.8x faster than the fastest of
+igraph, networkit and rustworkx on whole-graph queries over a 10M-edge graph,
+and about 15x faster when asking about a subset of nodes. On a 1M-edge graph,
+NetworkX is 3-13x slower on counts, 21-65x on reach and 106-340x on subsets. Methodology, every table, and the cases where spiderpandas loses are in
+[`docs/benchmarks.md`](docs/benchmarks.md).
+
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
