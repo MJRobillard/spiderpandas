@@ -66,6 +66,10 @@ def download(names: list[str]) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Manage benchmark datasets.")
     parser.add_argument("command", choices=["download"])
-    parser.add_argument("names", nargs="*", default=list(SNAP), choices=list(SNAP))
+    # argparse rejects an empty default when nargs="*" is combined with choices.
+    parser.add_argument("names", nargs="*", help=f"any of {', '.join(SNAP)} (default: all)")
     args = parser.parse_args()
+    unknown = sorted(set(args.names) - set(SNAP))
+    if unknown:
+        parser.error(f"unknown datasets {unknown}; choose from {list(SNAP)}")
     download(args.names or list(SNAP))
