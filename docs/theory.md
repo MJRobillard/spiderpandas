@@ -80,6 +80,12 @@ $$
 where $L_i(v)$ is the $i$-th layer around $v$. Either way the cost is
 proportional to $\lvert T\rvert$, and for whole-graph features $T=V$.
 
+For reach and distance, a candidate's search may also stop at the first
+anchor it meets. Early termination costs nothing when anchors are rare, since
+most searches never meet one, but it makes the candidate side cheap when
+anchors are common. It is the reason a crossover exists (§5). Counts and
+other whole-neighborhood features cannot stop early.
+
 ## 3. Cost of answering from the anchors
 
 The multi-source search of §1 expands layers $F_0=S, F_1, F_2,\dots$. Layers
@@ -157,16 +163,45 @@ hops. Beyond $i^\ast$, $W_{bwd}$ is capped at $m$: a single full search
 that answers every $k$ at once. $W_{fwd}$ is not capped, because each
 candidate repeats its own search.
 
-**Worked example** (`benchmarks/bench_load.py`, $n=10^6$, $m=10^7$,
-$p=0.5\%$):
+**Measured.** `benchmarks/bench_direction.py` answers reach for all
+$n=10^6$ nodes of a heavy-tailed graph with $m=10^7$ edges and $\kappa=9.7$.
+Work is adjacency entries scanned; the candidate side stops at the first
+anchor, the strongest form of that strategy. Anchors are drawn uniformly or
+in proportion to degree ("hubs").
 
-| quantity | value |
-|---|---|
-| $\mathrm{vol}_{in}(S)$ (`vol_in`) | 48,699 |
-| $m$ (`n_adjacent_pairs`) | 9,970,098 |
-| estimated speedup $m/\mathrm{vol}_{in}(S)$ | ≈ 205× |
-| $1/p$ ($p=0.51\%$ as sampled) | ≈ 196× |
-| $\kappa$ | 9.7, so $i^\ast\approx 2.3$ hops |
+| anchors | prevalence | edge share $\mathrm{vol}_{in}(S)/m$ | predicted $m/\mathrm{vol}_{in}(S)$ | measured work ratio, $k=2$ | $k=3$ |
+|---|---|---|---|---|---|
+| uniform | 0.1% | 0.1% | 1206 | 1194 | 1104 |
+| uniform | 1% | 1.0% | 102 | 99 | 64 |
+| hubs | 0.1% | 1.2% | 84 | 75 | 52 |
+| hubs | 1% | 6.9% | 15 | 9.1 | 5.5 |
+| uniform | 10% | 10.2% | 9.8 | 5.1 | 3.4 |
+| uniform | 30% | 30.1% | 3.3 | 1.4 | 1.3 |
+| uniform | 50% | 50.0% | 2.0 | 0.55 | 0.53 |
+| hubs | 30% | 51.1% | 2.0 | 0.56 | 0.54 |
+
+Three conclusions follow.
+
+1. **Edge share, not prevalence, sets the speedup.** Hub anchors at 0.1%
+   prevalence touch 1.2% of the edges; the prediction from edge share (84×)
+   matches the measurement (75×), while $1/p$ would claim 1000×. A
+   threshold on prevalence alone is wrong by an order of magnitude whenever
+   the anchors are not typical nodes.
+2. **$m/\mathrm{vol}_{in}(S)$ is accurate while anchors are rare and an
+   upper bound otherwise.** As anchors become common, early termination
+   shortens the candidate-side searches and saturation (§5) caps the anchor
+   side, both of which pull the measured ratio below the prediction.
+3. **The crossover sits between 30% and 50% edge share** for reach and
+   distance, at the same edge share whether the anchors are uniform or hubs.
+   Below it, searching from the anchors does less work; above it, searching
+   from the candidates with early termination does. For counts and
+   whole-neighborhood features there is no crossover: the anchor side is
+   bounded by $m$ and the candidate side by $n$ searches.
+
+Wall-clock speedups in the same run are larger (80–11,000×) because each
+candidate-side search pays interpreter overhead. Against a compiled
+per-candidate search the time ratio approaches the work ratio, which is the
+figure to compare across implementations.
 
 ## 6. Small candidate sets: meeting in the middle
 
@@ -243,9 +278,11 @@ $W_{fwd}$, but the factor $\lvert T\rvert$ remains.
 
 ## 8. When it does not win
 
-- **High prevalence.** As $p\to1$ the ratio in §5 tends to 1. The planner
-  compares volumes, not a fixed threshold, so it falls back to the
-  candidate side automatically.
+- **Common anchors.** Once the anchors touch more than roughly 30–50% of
+  the edges, searching from the candidates with early termination does less
+  work (§5). The query planner (in development) is designed to compare
+  volumes rather than apply a prevalence threshold, so that it switches
+  sides automatically.
 - **Clustered anchors (homophily).** If $S$ is concentrated in one region,
   layers overlap sooner and saturate earlier. The search remains bounded by
   $m$, but the advantage over a small $T$ shrinks.

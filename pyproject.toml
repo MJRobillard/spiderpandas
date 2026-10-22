@@ -92,4 +92,4 @@ convention = "numpy"
 "benchmarks/**" = ["D"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["spiderpandas", "oracle", "strategies"]
+known-first-party = ["spiderpandas", "oracle", "strategies", "bench_load"]

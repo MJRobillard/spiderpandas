@@ -77,16 +77,25 @@ g.members([True, True, False, False, False])  # positional mask
 g.stats.classes  # size and edge volume of every attribute value
 g.class_stats("in_trouble")  # count, prevalence, vol_out, vol_in
 g.degree("in")  # Series indexed by node id
+
+# Hop queries: one search outward from the anchors answers every node.
+# Trouble rolls downhill: with direction="in", Malcolm is 1 hop away, Jamie 3.
+g.distance_to("in_trouble", direction="in")  # <NA> where no anchor reaches
+g.has_within("in_trouble", 2, direction="in")  # is an anchor within 2 hops?
+g.features({"trouble": "in_trouble"}, ks=[1, 2, 3], direction="in")  # model-ready columns
 ```
 
-Hop queries take their anchors in any of these forms, for example
-`g.distance_to("in_trouble", max_hops=3)`. They arrive in the next milestone,
-along with `has_within`, `count_within` and the feature builder.
+`direction="out"` (the default) asks whether a node can reach an anchor along
+its out-edges; `"in"` asks whether an anchor can reach the node; `"both"`
+ignores direction.
+
+When the anchors are a label you are trying to predict, build features from
+training labels only, so the test set does not leak into training.
 
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
-- [ ] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
+- [x] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
 - [ ] Candidate queries with an adaptive bidirectional planner and `.explain()`
 - [ ] Distinct and walk counts
 - [ ] Benchmarks against NetworkX, networkit and rustworkx; first PyPI release

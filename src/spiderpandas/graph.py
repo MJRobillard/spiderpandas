@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Hashable, Iterable, Mapping
 from functools import cached_property
 from typing import Any, Literal
 
@@ -11,12 +11,14 @@ import numpy.typing as npt
 import pandas as pd
 import scipy.sparse as sp
 
+from spiderpandas._search import UNREACHED, SearchResult, multi_source_bfs
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
 __all__ = ["Graph"]
 
 Direction = Literal["out", "in"]
+SearchDirection = Literal["out", "in", "both"]
 Selection = ClassSpec | str | pd.Series | npt.ArrayLike
 
 _MAX_REPORTED = 5
@@ -350,6 +352,212 @@ class Graph:
         return mask
 
     # ------------------------------------------------------------------
+    # Hop queries
+
+    def distance_to(
+        self,
+        anchors: Selection,
+        *,
+        max_hops: int | None = None,
+        direction: SearchDirection = "out",
+    ) -> pd.Series:
+        """Return the number of hops from every node to its nearest anchor.
+
+        All nodes are answered by a single search that starts from the
+        anchors and expands outward, so the cost is bounded by the number of
+        edges no matter how many nodes there are. See ``docs/theory.md``.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, boolean Series or boolean array-like
+            The nodes to measure distance to; see :meth:`members`. Anchors
+            are at distance 0.
+        max_hops : int, optional
+            Search at most this many hops; nodes farther away are reported
+            as missing. ``None`` searches the whole graph.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count. ``"out"`` follows edges forward from each node
+            (can this node reach an anchor?), ``"in"`` follows them backward
+            (can an anchor reach this node?), and ``"both"`` ignores
+            direction.
+
+        Returns
+        -------
+        Series
+            Nullable ``Int64`` hop counts indexed by node id, named
+            ``"distance"``; ``<NA>`` where no anchor is within reach.
+
+        See Also
+        --------
+        has_within : Whether an anchor lies within ``k`` hops.
+        features : Distance and reach columns for several anchor sets.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm", "Dewey"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey", "Jamie"]})
+        >>> nodes = pd.DataFrame({"id": ["Francis", "Reese", "Malcolm", "Dewey", "Jamie"],
+        ...                       "genius": [False, False, True, False, False]})
+        >>> g = spd.Graph.from_pandas(edges, nodes)
+        >>> g.distance_to("genius")
+        id
+        Francis       2
+        Reese         1
+        Malcolm       0
+        Dewey      <NA>
+        Jamie      <NA>
+        Name: distance, dtype: Int64
+
+        Ignoring direction, Malcolm is, of course, in the middle:
+
+        >>> g.distance_to("genius", direction="both").tolist()
+        [2, 1, 0, 1, 2]
+        """
+        result = self._search(anchors, max_hops=max_hops, direction=direction)
+        values = pd.arrays.IntegerArray(result.distance, result.distance == UNREACHED)
+        return pd.Series(values, index=self.ids, name="distance")
+
+    def has_within(
+        self,
+        anchors: Selection,
+        k: int,
+        *,
+        direction: SearchDirection = "out",
+    ) -> pd.Series:
+        """Return whether an anchor lies within `k` hops of every node.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, boolean Series or boolean array-like
+            The nodes to look for; see :meth:`members`. An anchor is within
+            0 hops of itself.
+        k : int
+            Largest number of hops allowed.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count; see :meth:`distance_to`.
+
+        Returns
+        -------
+        Series
+            Booleans indexed by node id, named ``"within_{k}"``.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey"]})
+        >>> nodes = pd.DataFrame({"id": ["Francis", "Reese", "Malcolm", "Dewey"],
+        ...                       "in_trouble": [False, False, False, True]})
+        >>> g = spd.Graph.from_pandas(edges, nodes)
+        >>> g.has_within("in_trouble", 2)
+        id
+        Francis    False
+        Reese       True
+        Malcolm     True
+        Dewey       True
+        Name: within_2, dtype: bool
+        """
+        _check_hops(k, "k")
+        result = self._search(anchors, max_hops=k, direction=direction)
+        return pd.Series(result.distance != UNREACHED, index=self.ids, name=f"within_{k}")
+
+    def features(
+        self,
+        anchors: Mapping[str, Selection],
+        ks: Iterable[int] = (1, 2, 3),
+        *,
+        direction: SearchDirection = "out",
+    ) -> pd.DataFrame:
+        """Build hop-proximity feature columns for one or more anchor sets.
+
+        Each anchor set costs one search, however many values of `k` are
+        requested.
+
+        Parameters
+        ----------
+        anchors : mapping of str to selection
+            Feature prefix to anchor set, for example
+            ``{"fraud": "is_fraud", "dead": spd.cls(status="dead")}``.
+        ks : iterable of int, default (1, 2, 3)
+            Hop limits for the ``within`` columns. Distances are searched up
+            to ``max(ks)`` hops.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count; see :meth:`distance_to`.
+
+        Returns
+        -------
+        DataFrame
+            Indexed by node id, with ``{prefix}_distance`` (nullable
+            ``Int64``) and ``{prefix}_within_{k}`` (bool) columns per anchor
+            set.
+
+        Notes
+        -----
+        When the anchors are a label a model is trained to predict, compute
+        these features from training labels only. Features built from all
+        labels leak the test set into training, because a node's distance to
+        the nearest positive encodes nearby positives' labels.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey"]})
+        >>> nodes = pd.DataFrame({"id": ["Francis", "Reese", "Malcolm", "Dewey"],
+        ...                       "in_trouble": [False, False, False, True]})
+        >>> g = spd.Graph.from_pandas(edges, nodes)
+        >>> g.features({"trouble": "in_trouble"}, ks=[1, 2])
+                 trouble_distance  trouble_within_1  trouble_within_2
+        id
+        Francis              <NA>             False             False
+        Reese                   2             False              True
+        Malcolm                 1              True              True
+        Dewey                   0              True              True
+        """
+        hop_limits = sorted(set(ks))
+        if not hop_limits:
+            raise ValueError("ks must contain at least one hop limit")
+        for k in hop_limits:
+            _check_hops(k, "ks")
+        columns: dict[str, Any] = {}
+        for prefix, selection in anchors.items():
+            result = self._search(selection, max_hops=hop_limits[-1], direction=direction)
+            reached = result.distance != UNREACHED
+            columns[f"{prefix}_distance"] = pd.arrays.IntegerArray(result.distance, ~reached)
+            for k in hop_limits:
+                columns[f"{prefix}_within_{k}"] = reached & (result.distance <= k)
+        return pd.DataFrame(columns, index=self.ids)
+
+    def _search(
+        self, anchors: Selection, *, max_hops: int | None, direction: SearchDirection
+    ) -> SearchResult:
+        if max_hops is not None:
+            _check_hops(max_hops, "max_hops")
+        adjacency = self._search_adjacency(direction)
+        return multi_source_bfs(adjacency.indptr, adjacency.indices, self._mask(anchors), max_hops)
+
+    def _search_adjacency(self, direction: SearchDirection) -> sp.csr_array:
+        # A node reaches an anchor along out-edges exactly when the anchor
+        # reaches it along in-edges, so "out" queries search the in-adjacency.
+        if direction == "out":
+            return self.in_csr
+        if direction == "in":
+            return self.out_csr
+        if direction == "both":
+            return self._undirected_csr
+        raise ValueError(f"direction must be 'out', 'in' or 'both', got {direction!r}")
+
+    @cached_property
+    def _undirected_csr(self) -> sp.csr_array:
+        both = (self.out_csr + self.in_csr).tocsr()
+        both.sort_indices()
+        return both
+
+    # ------------------------------------------------------------------
     # Statistics
 
     @cached_property
@@ -370,6 +578,11 @@ class Graph:
             f"<spiderpandas.Graph: {self.n_nodes:,} nodes, {self.n_edges:,} edges, "
             f"{n_cols} attribute column{plural}>"
         )
+
+
+def _check_hops(value: int, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
 
 
 def _as_bool(values: pd.Series, what: str) -> npt.NDArray[np.bool_]:

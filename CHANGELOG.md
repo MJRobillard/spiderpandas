@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Hop queries answered for every node by one search outward from the
+  anchors: `Graph.distance_to` (nullable `Int64` hop counts),
+  `Graph.has_within` and `Graph.features` (distance and within-k columns for
+  several anchor sets, one search per set). All accept any node selection
+  and `direction="out" | "in" | "both"`.
+- The search kernel switches each frontier between a sorted sparse form and
+  a dense scan by size, staying bounded by one pass over the edges.
+- Direction benchmark (`benchmarks/bench_direction.py`): at 1% anchor
+  prevalence on a 10M-edge graph, 99x less work than per-candidate search
+  with early termination, and 2-15x faster than SciPy's compiled
+  multi-source shortest paths across all measured settings. The work
+  crossover lies between 30% and 50% of edge volume.
 - `Graph.from_pandas` builds a graph from an edge table and an optional node
   table. Node ids of any hashable type are mapped to internal positions;
   parallel edges are kept as multiplicities and self-loops are preserved.
