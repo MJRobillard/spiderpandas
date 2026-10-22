@@ -17,11 +17,15 @@ Workloads, for anchor sets of different sizes and shapes:
 A library without a suitable algorithm for a workload is reported as ``n/a``
 rather than forced through a slower route.
 
+Graphs are a synthetic power-law graph by default, plus any real graph given
+as a whitespace-separated edge list (``src dst`` per line, ``#`` comments,
+optionally gzipped), such as the directed graphs of the Stanford Large Network
+Dataset Collection.
+
 Usage::
 
     uv sync --extra fast --group bench
-    uv run python benchmarks/datasets.py download    # optional SNAP graphs
-    uv run python benchmarks/bench_libraries.py --datasets synthetic web-Google
+    uv run python benchmarks/bench_libraries.py [--edge-list PATH ...] [--no-synthetic]
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ os.environ.setdefault("RAYON_NUM_THREADS", "1")
 import argparse  # noqa: E402
 import time  # noqa: E402
 from collections.abc import Callable  # noqa: E402
+from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
 import numpy as np  # noqa: E402
@@ -41,7 +46,15 @@ import pandas as pd  # noqa: E402
 
 import spiderpandas as spd  # noqa: E402
 from bench_direction import choose_anchors  # noqa: E402
-from datasets import SNAP, load_snap, snap_path, synthetic  # noqa: E402
+from bench_load import power_law_edges  # noqa: E402
+
+
+def load_edge_list(path: str) -> pd.DataFrame:
+    """Read a whitespace-separated edge list as integer ``src``/``dst`` columns."""
+    return pd.read_csv(
+        path, sep=r"\s+", comment="#", header=None, names=["src", "dst"], dtype=np.int64
+    )
+
 
 LIBRARIES = ["spiderpandas", "igraph", "igraph per-anchor", "networkit", "rustworkx", "networkx"]
 
@@ -225,7 +238,8 @@ class Libraries:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--datasets", nargs="+", default=["synthetic", *SNAP])
+    parser.add_argument("--edge-list", nargs="*", default=[], help="real graphs to compare on")
+    parser.add_argument("--no-synthetic", action="store_true", help="skip the synthetic graph")
     parser.add_argument("--nodes", type=int, default=1_000_000, help="synthetic graph")
     parser.add_argument("--edges", type=int, default=10_000_000, help="synthetic graph")
     parser.add_argument("--repeat", type=int, default=3)
@@ -240,15 +254,21 @@ def main() -> None:
     rng = np.random.default_rng(args.seed)
     rows: list[dict[str, Any]] = []
 
-    for name in args.datasets:
-        if name == "synthetic":
-            edges = synthetic(args.nodes, args.edges, seed=args.seed)
-        elif not snap_path(name).exists():
-            print(f"{name}: not downloaded; run `uv run python benchmarks/datasets.py download`")
-            continue
-        else:
-            edges = load_snap(name)
+    graphs: list[tuple[str, Callable[[], pd.DataFrame]]] = []
+    if not args.no_synthetic:
+        graphs.append(
+            (
+                "synthetic",
+                lambda: power_law_edges(
+                    args.nodes, args.edges, 2.5, np.random.default_rng(args.seed)
+                ),
+            )
+        )
+    for path in args.edge_list:
+        graphs.append((Path(path).name.split(".")[0], lambda path=path: load_edge_list(path)))
 
+    for name, load in graphs:
+        edges = load()
         g, spd_build = timed(lambda: spd.Graph.from_pandas(edges))
         coo = g.out_csr.tocoo()
         src, dst = coo.row.astype(np.int64), coo.col.astype(np.int64)

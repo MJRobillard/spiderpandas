@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Library comparison (`benchmarks/bench_libraries.py`, `docs/benchmarks.md`)
   against igraph, networkit, rustworkx and NetworkX, each through its fastest
   available route, single-threaded, with every answer checked for agreement
-  and setup and build costs reported separately. Public SNAP graphs are
-  fetched with `benchmarks/datasets.py download`; raw results are kept in
+  and setup and build costs reported separately. Real graphs are compared by
+  passing edge-list files with `--edge-list`; raw results are kept in
   `benchmarks/results/`.
 - Counting queries. `Graph.count_within` returns the number of distinct
   anchors within `k` hops of each node (exposure), choosing between one

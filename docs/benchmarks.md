@@ -43,7 +43,7 @@ rather than forced through a slower route.
   relabeled edge list. spiderpandas' build time additionally includes reading
   arbitrary node ids from a pandas DataFrame and relabeling them.
 - **Reproducible.** `benchmarks/bench_libraries.py` produces every number
-  here; SNAP graphs are fetched with `benchmarks/datasets.py download`.
+  here; real graphs are passed to it as edge-list files with `--edge-list`.
 
 ## Caveats
 
@@ -137,4 +137,5 @@ Query seconds; igraph super-source setup and networkit setup are excluded here a
 
 Build seconds: spiderpandas 0.2, igraph 0.5, networkit 0.1, rustworkx 0.3, networkx 3.0.
 
-Results on real SNAP topologies are added once those graphs are measured.
+Results on real topologies, from the Stanford Large Network Dataset
+Collection, are added once those graphs are measured.
