@@ -115,7 +115,7 @@ def compile_numba() -> float:
     start = time.perf_counter()
     engine.multi_source_bfs(g.in_csr.indptr, g.in_csr.indices, np.array([True, False]), 1)
     engine.per_candidate_bfs(
-        g.out_csr.indptr, g.out_csr.indices, np.array([True, False]), np.array([1]), 1
+        g.out_csr.indptr, g.out_csr.indices, np.array([0, -1]), np.array([1]), 1, 1, False
     )
     return time.perf_counter() - start
 
@@ -156,6 +156,7 @@ def main() -> None:
     for scheme in args.anchors:
         for p in args.prevalence:
             anchors = choose_anchors(g, scheme, max(1, int(p * n)), rng)
+            labels = np.where(anchors, 0, -1).astype(np.int64)
             sample = rng.choice(n, min(args.sample, n), replace=False).astype(np.int64)
             scheme_rows = []
             for k in args.hops:
@@ -166,17 +167,21 @@ def main() -> None:
                     numba_engine.per_candidate_bfs,
                     forward.indptr,
                     forward.indices,
-                    anchors,
+                    labels,
                     everyone,
                     k,
+                    k,
+                    False,
                 )
                 a, t_a = timed(
                     numpy_engine.per_candidate_bfs,
                     forward.indptr,
                     forward.indices,
-                    anchors,
+                    labels,
                     sample,
                     k,
+                    k,
+                    False,
                 )
                 truth = d.to_numpy()
                 assert np.array_equal(b.to_numpy(), truth)

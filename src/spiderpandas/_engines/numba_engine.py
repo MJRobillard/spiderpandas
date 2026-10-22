@@ -14,6 +14,7 @@ from numba import njit
 from spiderpandas._engines.base import (
     BoolArray,
     CandidateResult,
+    DistanceArray,
     Engine,
     IndexArray,
     SearchResult,
@@ -52,8 +53,8 @@ def _multi_source(indptr, indices, sources, limit):  # type: ignore[no-untyped-d
 
 
 @njit(cache=True)
-def _per_candidate(indptr, indices, is_anchor, candidates, limit):  # type: ignore[no-untyped-def]
-    n = is_anchor.shape[0]
+def _per_candidate(indptr, indices, target, candidates, total, depth, reach_only):  # type: ignore[no-untyped-def]
+    n = target.shape[0]
     # stamp[v] == search id marks v as visited by the current search, so no
     # O(n) reset is needed between searches.
     stamp = np.zeros(n, dtype=np.int64)
@@ -62,33 +63,38 @@ def _per_candidate(indptr, indices, is_anchor, candidates, limit):  # type: igno
     scanned = 0
     for c in range(candidates.shape[0]):
         v = candidates[c]
-        if is_anchor[v]:
-            distance[c] = 0
-            continue
+        best = target[v] if target[v] >= 0 else total + 1
         search = c + 1
         stamp[v] = search
         queue[0] = v
         head = 0
         tail = 1
         layer = 0
-        found = False
-        while head < tail and layer < limit and not found:
+        settled = False
+        # A node first seen in layer L gives distance >= L, so stop once the
+        # next layer cannot beat the best distance found.
+        while head < tail and layer < depth and layer + 1 < best and not settled:
             layer += 1
             end = tail
-            while head < end and not found:
+            while head < end and not settled:
                 u = queue[head]
                 head += 1
                 for j in range(indptr[u], indptr[u + 1]):
                     w = indices[j]
                     scanned += 1
                     if stamp[w] != search:
-                        if is_anchor[w]:
-                            distance[c] = layer
-                            found = True
-                            break
                         stamp[w] = search
+                        if target[w] >= 0 and layer + target[w] < best:
+                            best = layer + target[w]
+                            # Nothing in this layer or later beats a label of 0; a reach
+                            # query only needs one labeled node within the budget.
+                            if target[w] == 0 or reach_only:
+                                settled = True
+                                break
                         queue[tail] = w
                         tail += 1
+        if best <= total:
+            distance[c] = best
     return distance, scanned
 
 
@@ -115,23 +121,28 @@ def multi_source_bfs(
 def per_candidate_bfs(
     indptr: IndexArray,
     indices: IndexArray,
-    is_anchor: BoolArray,
+    target: DistanceArray,
     candidates: IndexArray,
     max_hops: int | None = None,
+    forward_hops: int | None = None,
+    reach_only: bool = False,
 ) -> CandidateResult:
     """Compiled counterpart of :func:`numpy_engine.per_candidate_bfs`.
 
-    Each search stops the moment it discovers an anchor, mid-layer, which is
-    the strongest form of the per-candidate strategy. It therefore reads at
-    most as many entries as the numpy version, usually fewer.
+    A search stops the moment it discovers an anchor, mid-layer, which is the
+    strongest form of the per-candidate strategy. It therefore reads at most
+    as many entries as the numpy version, usually fewer.
     """
+    total = _limit(max_hops, len(target))
     candidate_array: npt.NDArray[np.int64] = np.ascontiguousarray(candidates, dtype=np.int64)
     distance, scanned = _per_candidate(
         indptr,
         indices,
-        np.ascontiguousarray(is_anchor),
+        np.ascontiguousarray(target, dtype=np.int64),
         candidate_array,
-        _limit(max_hops, len(is_anchor)),
+        total,
+        total if forward_hops is None else forward_hops,
+        reach_only,
     )
     return CandidateResult(distance=distance, edges_scanned=int(scanned))
 

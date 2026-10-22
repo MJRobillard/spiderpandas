@@ -25,8 +25,9 @@ def pytest_sessionstart(session):
     for adjacency in (g.out_csr, g.in_csr, g._undirected_csr):
         mask = np.array([True, False])
         engine.multi_source_bfs(adjacency.indptr, adjacency.indices, mask, 1)
+        labels = np.array([0, -1], dtype=np.int64)
         engine.per_candidate_bfs(
-            adjacency.indptr, adjacency.indices, mask, np.array([1], dtype=np.int64), 1
+            adjacency.indptr, adjacency.indices, labels, np.array([1], dtype=np.int64), 1, 1, False
         )
 
 

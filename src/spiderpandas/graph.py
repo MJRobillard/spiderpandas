@@ -13,6 +13,7 @@ import scipy.sparse as sp
 
 from spiderpandas._config import get_option
 from spiderpandas._engines import UNREACHED, SearchResult, get_engine
+from spiderpandas._planner import QueryPlan, plan_reach
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
@@ -360,14 +361,19 @@ class Graph:
         anchors: Selection,
         *,
         max_hops: int | None = None,
+        candidates: Selection | None = None,
         direction: SearchDirection = "out",
+        strategy: str = "auto",
         engine: str | None = None,
     ) -> pd.Series:
-        """Return the number of hops from every node to its nearest anchor.
+        """Return the number of hops from each node to its nearest anchor.
 
-        All nodes are answered by a single search that starts from the
-        anchors and expands outward, so the cost is bounded by the number of
-        edges no matter how many nodes there are. See ``docs/theory.md``.
+        A query planner chooses between one search outward from the anchors,
+        whose cost is bounded by the number of edges however many nodes are
+        asked about, separate searches from each candidate, and a
+        bidirectional mix of the two. The plan used is attached to the result
+        as ``result.attrs["plan"]``; see :meth:`explain` and
+        ``docs/theory.md``.
 
         Parameters
         ----------
@@ -377,11 +383,17 @@ class Graph:
         max_hops : int, optional
             Search at most this many hops; nodes farther away are reported
             as missing. ``None`` searches the whole graph.
+        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+            Only answer for these nodes; see :meth:`members`. The result is
+            indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
             Which paths count. ``"out"`` follows edges forward from each node
             (can this node reach an anchor?), ``"in"`` follows them backward
             (can an anchor reach this node?), and ``"both"`` ignores
             direction.
+        strategy : {"auto", "anchors", "candidates", "bidirectional"}, default "auto"
+            How to search. ``"auto"`` lets the planner pick the cheapest;
+            see :meth:`explain`.
         engine : {"auto", "numpy", "numba"}, optional
             Engine that runs the search. Defaults to the ``compute.engine``
             option; see :func:`spiderpandas.get_option`.
@@ -396,6 +408,7 @@ class Graph:
         --------
         has_within : Whether an anchor lies within ``k`` hops.
         features : Distance and reach columns for several anchor sets.
+        explain : The plan a query would use.
 
         Examples
         --------
@@ -420,19 +433,33 @@ class Graph:
         >>> g.distance_to("genius", direction="both").tolist()
         [2, 1, 0, 1, 2]
         """
-        result = self._search(anchors, max_hops=max_hops, direction=direction, engine=engine)
-        values = pd.arrays.IntegerArray(result.distance, result.distance == UNREACHED)
-        return pd.Series(values, index=self.ids, name="distance")
+        if max_hops is not None:
+            _check_hops(max_hops, "max_hops")
+        distance, index, plan = self._reach(
+            anchors,
+            max_hops,
+            candidates,
+            direction=direction,
+            strategy=strategy,
+            engine=engine,
+            exact=True,
+        )
+        values = pd.arrays.IntegerArray(distance, distance == UNREACHED)
+        result = pd.Series(values, index=index, name="distance")
+        result.attrs["plan"] = plan
+        return result
 
     def has_within(
         self,
         anchors: Selection,
         k: int,
         *,
+        candidates: Selection | None = None,
         direction: SearchDirection = "out",
+        strategy: str = "auto",
         engine: str | None = None,
     ) -> pd.Series:
-        """Return whether an anchor lies within `k` hops of every node.
+        """Return whether an anchor lies within `k` hops of each node.
 
         Parameters
         ----------
@@ -441,8 +468,17 @@ class Graph:
             0 hops of itself.
         k : int
             Largest number of hops allowed.
+        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+            Only answer for these nodes; see :meth:`members`. The result is
+            indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
-            Which paths count; see :meth:`distance_to`.
+            Which paths count. ``"out"`` follows edges forward from each node
+            (can this node reach an anchor?), ``"in"`` follows them backward
+            (can an anchor reach this node?), and ``"both"`` ignores
+            direction.
+        strategy : {"auto", "anchors", "candidates", "bidirectional"}, default "auto"
+            How to search. ``"auto"`` lets the planner pick the cheapest;
+            see :meth:`explain`.
         engine : {"auto", "numpy", "numba"}, optional
             Engine that runs the search. Defaults to the ``compute.engine``
             option; see :func:`spiderpandas.get_option`.
@@ -450,7 +486,8 @@ class Graph:
         Returns
         -------
         Series
-            Booleans indexed by node id, named ``"within_{k}"``.
+            Booleans indexed by node id, named ``"within_{k}"``, with the plan
+            used in ``attrs["plan"]``.
 
         Examples
         --------
@@ -468,10 +505,173 @@ class Graph:
         Malcolm     True
         Dewey       True
         Name: within_2, dtype: bool
+
+        Restrict the question to some nodes:
+
+        >>> g.has_within("in_trouble", 1, candidates=g.nodes.index != "Dewey").tolist()
+        [False, False, True]
         """
         _check_hops(k, "k")
-        result = self._search(anchors, max_hops=k, direction=direction, engine=engine)
-        return pd.Series(result.distance != UNREACHED, index=self.ids, name=f"within_{k}")
+        distance, index, plan = self._reach(
+            anchors,
+            k,
+            candidates,
+            direction=direction,
+            strategy=strategy,
+            engine=engine,
+            exact=False,
+        )
+        result = pd.Series(distance != UNREACHED, index=index, name=f"within_{k}")
+        result.attrs["plan"] = plan
+        return result
+
+    def explain(
+        self,
+        anchors: Selection,
+        k: int | None = None,
+        *,
+        query: str | None = None,
+        candidates: Selection | None = None,
+        direction: SearchDirection = "out",
+        strategy: str = "auto",
+        engine: str | None = None,
+    ) -> QueryPlan:
+        """Return the plan for a reach or distance query, without running it.
+
+        The planner estimates how many adjacency entries each way of
+        answering would read, from statistics kept at load time and the
+        exact degrees of the anchors and candidates, and picks the cheapest.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, boolean Series or boolean array-like
+            The nodes to search for; see :meth:`members`.
+        k : int, optional
+            Hop limit: `k` of :meth:`has_within` or `max_hops` of
+            :meth:`distance_to`. ``None`` means unlimited.
+        query : {"has_within", "distance_to"}, optional
+            Query to plan. Defaults to ``"has_within"`` when `k` is given and
+            ``"distance_to"`` otherwise. Exact distances rule out
+            bidirectional search, which only settles reach.
+        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+            Only answer for these nodes; see :meth:`members`. The result is
+            indexed by their ids. ``None`` answers for every node.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count. ``"out"`` follows edges forward from each node
+            (can this node reach an anchor?), ``"in"`` follows them backward
+            (can an anchor reach this node?), and ``"both"`` ignores
+            direction.
+        strategy : {"auto", "anchors", "candidates", "bidirectional"}, default "auto"
+            How to search. ``"auto"`` lets the planner pick the cheapest;
+            see :meth:`explain`.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the search. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
+
+        Returns
+        -------
+        QueryPlan
+            Prints as a table of the options considered; ``plan.strategy``
+            names the choice and ``plan.costs()`` returns the table as a
+            DataFrame.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm", "Dewey"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey", "Jamie"]})
+        >>> nodes = pd.DataFrame({"id": ["Francis", "Reese", "Malcolm", "Dewey", "Jamie"],
+        ...                       "in_trouble": [False, True, True, True, True]})
+        >>> g = spd.Graph.from_pandas(edges, nodes)
+
+        Everyone but Francis is in trouble, so asking about Francis alone is
+        cheapest from Francis's side:
+
+        >>> g.explain("in_trouble", 2, candidates=g.nodes.index == "Francis").strategy
+        'candidates'
+        >>> g.explain("in_trouble", 2).strategy
+        'anchors'
+        """
+        if k is not None:
+            _check_hops(k, "k")
+        if query is None:
+            query = "has_within" if k is not None else "distance_to"
+        if query not in ("has_within", "distance_to"):
+            raise ValueError(f"query must be 'has_within' or 'distance_to', got {query!r}")
+        if query == "has_within" and k is None:
+            raise ValueError("has_within needs a hop limit k")
+        anchor_mask = self._mask(anchors)
+        positions = self._candidate_positions(candidates)
+        exact = query == "distance_to"
+        return self._plan(anchor_mask, positions, k, direction, strategy, engine, exact)
+
+    def _candidate_positions(self, candidates: Selection | None) -> npt.NDArray[np.int64]:
+        if candidates is None:
+            return np.arange(self.n_nodes, dtype=np.int64)
+        return np.flatnonzero(self._mask(candidates)).astype(np.int64)
+
+    def _plan(
+        self,
+        anchor_mask: npt.NDArray[np.bool_],
+        positions: npt.NDArray[np.int64],
+        max_hops: int | None,
+        direction: SearchDirection,
+        strategy: str,
+        engine: str | None,
+        exact: bool,
+    ) -> QueryPlan:
+        backward, forward = self._adjacencies(direction)
+        back_degree = np.diff(backward.indptr)
+        fwd_degree = np.diff(forward.indptr)
+        return plan_reach(
+            max_hops=max_hops,
+            direction=direction,
+            engine=get_engine(engine or get_option("compute.engine")).name,
+            n_nodes=self.n_nodes,
+            n_entries=int(backward.nnz),
+            n_anchors=int(anchor_mask.sum()),
+            anchor_volume=int(back_degree[anchor_mask].sum()),
+            n_candidates=len(positions),
+            candidate_volume=int(fwd_degree[positions].sum()),
+            branching_factor=self._branching_factor(direction),
+            strategy=strategy,
+            exact=exact,
+        )
+
+    def _reach(
+        self,
+        anchors: Selection,
+        max_hops: int | None,
+        candidates: Selection | None,
+        *,
+        direction: SearchDirection,
+        strategy: str,
+        engine: str | None,
+        exact: bool,
+    ) -> tuple[npt.NDArray[np.int64], pd.Index, QueryPlan]:
+        anchor_mask = self._mask(anchors)
+        positions = self._candidate_positions(candidates)
+        plan = self._plan(anchor_mask, positions, max_hops, direction, strategy, engine, exact)
+        kernels = get_engine(plan.engine)
+        backward, forward = self._adjacencies(direction)
+        option = plan.chosen
+        labels = kernels.multi_source_bfs(
+            backward.indptr, backward.indices, anchor_mask, option.backward_hops
+        ).distance
+        if option.forward_hops == 0:
+            distance = labels[positions]
+        else:
+            distance = kernels.per_candidate_bfs(
+                forward.indptr,
+                forward.indices,
+                labels,
+                positions,
+                max_hops,
+                option.forward_hops,
+                not exact,
+            ).distance
+        return distance, self.ids[positions], plan
 
     def features(
         self,
@@ -551,16 +751,31 @@ class Graph:
         self,
         anchors: Selection,
         *,
-        max_hops: int | None,
+        max_hops: int,
         direction: SearchDirection,
         engine: str | None = None,
     ) -> SearchResult:
-        if max_hops is not None:
-            _check_hops(max_hops, "max_hops")
         kernels = get_engine(engine or get_option("compute.engine"))
         adjacency = self._search_adjacency(direction)
         mask = self._mask(anchors)
         return kernels.multi_source_bfs(adjacency.indptr, adjacency.indices, mask, max_hops)
+
+    def _adjacencies(self, direction: SearchDirection) -> tuple[sp.csr_array, sp.csr_array]:
+        """Adjacency searched from the anchors, and from the candidates."""
+        backward = self._search_adjacency(direction)
+        forward = (
+            backward
+            if direction == "both"
+            else self._search_adjacency("in" if direction == "out" else "out")
+        )
+        return backward, forward
+
+    def _branching_factor(self, direction: SearchDirection) -> float:
+        if direction != "both":
+            return self.stats.branching_factor
+        degree = np.diff(self._undirected_csr.indptr).astype(np.float64)
+        mean = degree.mean() if len(degree) else 0.0
+        return float((degree @ degree) / len(degree) / mean) if mean else 0.0
 
     def _search_adjacency(self, direction: SearchDirection) -> sp.csr_array:
         # A node reaches an anchor along out-edges exactly when the anchor

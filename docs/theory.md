@@ -243,20 +243,87 @@ super-source takes 0.40–0.45 s for unlimited depth, against 0.24–0.30 s here
 igraph's compiled per-candidate $k$-hop neighborhood, which cannot stop
 early, needs 16–145 s for all nodes.
 
-## 6. Small candidate sets: meeting in the middle
+## 6. One family of plans, and how the planner chooses
 
-When $T$ is also small, it pays to search from both sides and intersect:
+The strategies of §2 and §3 are the two ends of a single family. Fix a split
+$0\le h\le k$:
+
+1. search $h$ hops backward from the anchors, labeling every node reached
+   with its exact distance $\ell(w)=d(w,S)$;
+2. search $k-h$ hops forward from each candidate $v$ and report
+   $\min_w\big(L_v(w)+\ell(w)\big)$ over the labeled nodes $w$ it reaches,
+   where $L_v(w)$ is the layer in which $v$'s search meets $w$.
+
+**Exactness.** If $d(v,S)=d\le k$, take a shortest path from $v$ to $S$. If
+$d\le h$, $v$ itself is labeled. Otherwise the node $w$ at position $d-h$ on
+the path has $\ell(w)=h$ and lies $d-h\le k-h$ layers from $v$, so the
+minimum is at most $d$; no combination is shorter than a true path, so it
+equals $d$. Splitting therefore never changes an answer, which the test
+suite checks for every $h$ against the brute-force oracle.
+
+$h=k$ is the search from the anchors (§3), $h=0$ the per-candidate search
+(§2), and $0<h<k$ is bidirectional search.
+
+**Reach versus distance.** For reach within $k$, every labeled node a
+forward search finds within $k-h$ layers settles the answer, since
+$L_v(w)+\ell(w)\le (k-h)+h$. The search stops at the first one, and the
+early-termination model of §2 applies with the labeled region's edge share
 
 $$
-W_{bi}\approx\mathrm{vol}(T)\,\kappa^{\lceil k/2\rceil-1}+\mathrm{vol}(S)\,\kappa^{\lfloor k/2\rfloor-1}
-\quad\text{versus}\quad
-\min\big(\mathrm{vol}(T),\mathrm{vol}(S)\big)\,\kappa^{k-1}.
+s_h\approx\min\Big(1,\ s\sum_{i\le h}\kappa^{i}\Big).
 $$
 
-The exponent is halved. Rather than fix the split in advance, spiderpandas
-uses a greedy rule: **expand whichever frontier has the smaller volume.**
-That volume is exact, costs $O(\lvert F\rvert)$ to compute from the CSR row
-pointers, and adapts automatically when one side hits a hub or saturates.
+For exact distances, a label $\ell(w)>0$ does not settle the answer, since a
+deeper node with a smaller label may give a shorter path, so the search
+continues and loses the benefit. Distance queries therefore use only $h=0$,
+where every label is 0, and $h=k$.
+
+**Cost model.** With $G(j)=\sum_{i<j}\kappa^i$ and $\bar d_T$ the mean
+degree of the candidates, the planner estimates the adjacency entries read
+by each split as
+
+$$
+W(h)=\underbrace{\min\big(m,\ \mathrm{vol}_{in}(S)\,G(h)\big)}_{\text{backward}}
++\underbrace{\lvert T\rvert\cdot\min\Big(\bar d_T\,G(k-h),\ \tfrac{1}{s_h}\Big)}_{\text{forward}}
+$$
+
+and runs the cheapest. Every input is either a load-time statistic ($m$,
+$\kappa$) or exact for the query at hand ($\mathrm{vol}_{in}(S)$,
+$\lvert T\rvert$, $\bar d_T$). The bidirectional splits win when there are
+few candidates and $k$ is large: the backward search labels a region large
+enough that forward searches stop within a hop or two, without paying for
+the full $k$-hop expansion on either side.
+
+`Graph.explain` prints every split, its estimate and the choice; query
+results carry the same plan in `result.attrs["plan"]`.
+
+**Measured.** `benchmarks/bench_planner.py` times every split of the reach
+query, compiled and single-threaded, over 36 configurations: uniform and hub
+anchors at 0.1%, 1% and 10% prevalence; 1,000 candidates or every node; and
+$k\in\{2,3,4\}$. It was run on two graphs: the 10M-edge graph of §5, and a
+held-out graph with $n=5\cdot10^5$, $m=10^7$, a heavier degree tail and a
+different seed.
+
+| | first graph | held-out graph |
+|---|---|---|
+| fastest split chosen | 78% | 81% |
+| regret, geometric mean / worst | 1.08 / 2.30 | 1.07 / 2.74 |
+| speedup over always searching from the anchors, geometric mean / largest | 6.7× / 93× | 9.2× / 118× |
+| speedup over the better pure strategy, chosen in hindsight, geometric mean | 1.4× | 1.5× |
+| configurations where a bidirectional split was fastest | 19 of 36 | 16 of 36 |
+
+Regret is the chosen split's time divided by the fastest split's time.
+Bidirectional splits are the fastest option in about half of the
+configurations, including some that ask about every node, so even a perfect
+choice between the two pure strategies would be slower on average.
+
+The remaining misses come from treating every adjacency entry as equally
+expensive: a batched backward pass reads memory nearly sequentially, while
+many small forward searches do not, and each forward search has a fixed
+cost. Two constants fitted for this on the first graph improved its
+results (89% chosen, worst regret 1.66) but not the held-out graph's (69%
+chosen, geometric-mean regret 1.09), so the planner uses the uncalibrated
+model above.
 
 ## 7. The same plan on Amazon Neptune
 
@@ -320,9 +387,9 @@ $W_{fwd}$, but the factor $\lvert T\rvert$ remains.
 
 - **Common anchors.** Once the anchors' edge share exceeds about
   $1/\bar d$ (10% on the benchmark graph), searching from the candidates with
-  early termination does less work (§5). The query planner (in development)
-  is designed to compare these costs rather than apply a prevalence
-  threshold, so that it switches sides automatically.
+  early termination does less work (§5). The query planner compares the
+  estimated costs of §6 rather than applying a prevalence threshold, so it
+  switches sides automatically.
 - **Clustered anchors (homophily).** If $S$ is concentrated in one region,
   layers overlap sooner and saturate earlier. The search remains bounded by
   $m$, but the advantage over a small $T$ shrinks.

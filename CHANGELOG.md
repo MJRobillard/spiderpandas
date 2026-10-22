@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Cost-based query planner. `distance_to` and `has_within` accept
+  `candidates=` (any node selection) and `strategy=` (`"auto"`, `"anchors"`,
+  `"candidates"`, `"bidirectional"`). The planner treats every strategy as a
+  split of the hop budget between a backward search from the anchors and a
+  forward search from each candidate, estimates the adjacency entries each
+  split reads, and runs the cheapest. Bidirectional splits apply to reach
+  queries; exact distances use the two pure strategies.
+- `Graph.explain` returns the `QueryPlan` for a query without running it;
+  results carry the plan used in `result.attrs["plan"]`, and
+  `QueryPlan.costs()` returns the options as a DataFrame.
+- Planner benchmark (`benchmarks/bench_planner.py`) timing every split
+  against the planner's choice. Across 36 configurations on two graphs, the
+  planner chooses the fastest split 78-81% of the time with a geometric-mean
+  regret of 1.07-1.08, and is 6.7-9.2x faster on average than always
+  searching from the anchors.
 - Hop queries answered for every node by one search outward from the
   anchors: `Graph.distance_to` (nullable `Int64` hop counts),
   `Graph.has_within` and `Graph.features` (distance and within-k columns for

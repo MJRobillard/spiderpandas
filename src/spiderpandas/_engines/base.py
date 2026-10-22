@@ -17,6 +17,7 @@ UNREACHED = -1
 
 IndexArray = npt.NDArray[np.integer]
 BoolArray = npt.NDArray[np.bool_]
+DistanceArray = npt.NDArray[np.int64]
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,8 @@ class CandidateResult:
 
 MultiSourceKernel = Callable[[IndexArray, IndexArray, BoolArray, "int | None"], SearchResult]
 PerCandidateKernel = Callable[
-    [IndexArray, IndexArray, BoolArray, IndexArray, "int | None"], CandidateResult
+    [IndexArray, IndexArray, DistanceArray, IndexArray, "int | None", "int | None", bool],
+    CandidateResult,
 ]
 
 
@@ -72,8 +74,10 @@ class Engine:
         ``(indptr, indices, sources, max_hops) -> SearchResult``. One search
         from every source at once; each adjacency entry is read at most once.
     per_candidate_bfs : callable
-        ``(indptr, indices, is_anchor, candidates, max_hops) -> CandidateResult``.
-        One search per candidate, each stopping at the first anchor it meets.
+        ``(indptr, indices, target, candidates, max_hops, forward_hops,
+        reach_only) -> CandidateResult``. One search per candidate toward
+        nodes with known distances to the anchors, each stopping once it
+        cannot improve, or at the first labeled node when `reach_only`.
     """
 
     name: str

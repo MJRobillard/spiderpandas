@@ -14,6 +14,7 @@ from spiderpandas._engines.base import (
     UNREACHED,
     BoolArray,
     CandidateResult,
+    DistanceArray,
     Engine,
     IndexArray,
     SearchResult,
@@ -86,50 +87,68 @@ def multi_source_bfs(
 def per_candidate_bfs(
     indptr: IndexArray,
     indices: IndexArray,
-    is_anchor: BoolArray,
+    target: DistanceArray,
     candidates: IndexArray,
     max_hops: int | None = None,
+    forward_hops: int | None = None,
+    reach_only: bool = False,
 ) -> CandidateResult:
-    """Search separately from each candidate, stopping at the first anchor.
+    """Search separately from each candidate toward labeled nodes.
 
-    Each search expands whole layers, so it reads every entry of the layer in
-    which it first meets an anchor.
+    `target` holds known distances to the anchors: 0 on the anchors
+    themselves, or the labels of a backward search of depth ``h``, which are
+    exact up to ``h``. A candidate's distance is the smallest
+    ``layer + target[w]`` over the nodes ``w`` its search reaches, so a search
+    stops as soon as no deeper layer can improve on it. Each search expands
+    whole layers.
 
     Parameters
     ----------
     indptr, indices : numpy.ndarray
         CSR structure; row ``v`` lists the nodes one hop from ``v``.
-    is_anchor : numpy.ndarray of bool
-        Positional mask of the anchors.
+    target : numpy.ndarray of int64
+        Known distance from each node to the anchors, or ``UNREACHED``.
     candidates : numpy.ndarray of int
         Positions to search from.
     max_hops : int, optional
-        Give up after this many layers. ``None`` searches until the frontier
-        empties.
+        Largest total distance reported; farther candidates are
+        ``UNREACHED``. ``None`` means unlimited.
+    forward_hops : int, optional
+        Largest number of layers each search expands; defaults to
+        `max_hops`. After a backward search of depth ``h``, ``max_hops - h``
+        layers suffice.
+    reach_only : bool, default False
+        Stop at the first labeled node found. The reported distance is then
+        only an upper bound, but whether it is within `max_hops` is exact,
+        which is all a reach query needs.
 
     Returns
     -------
     CandidateResult
     """
-    limit = len(is_anchor) if max_hops is None else max_hops
+    total = len(target) if max_hops is None else max_hops
+    depth = total if forward_hops is None else forward_hops
     distance = np.full(len(candidates), UNREACHED, dtype=np.int64)
     edges_scanned = 0
     for i, v in enumerate(np.asarray(candidates)):
-        if is_anchor[v]:
-            distance[i] = 0
-            continue
+        best = int(target[v]) if target[v] != UNREACHED else total + 1
         seen: npt.NDArray[np.integer] = np.array([v])
         frontier = seen
-        for layer in range(1, limit + 1):
+        layer = 0
+        while layer < depth and layer + 1 < best and len(frontier):
             reached = neighbors(indptr, indices, frontier)
             edges_scanned += len(reached)
+            layer += 1
             frontier = np.setdiff1d(np.unique(reached), seen, assume_unique=True)
-            if not len(frontier):
-                break
-            if is_anchor[frontier].any():
-                distance[i] = layer
-                break
+            known = target[frontier]
+            known = known[known != UNREACHED]
+            if len(known):
+                best = min(best, layer + int(known.min()))
+                if reach_only:
+                    break
             seen = np.union1d(seen, frontier)
+        if best <= total:
+            distance[i] = best
     return CandidateResult(distance=distance, edges_scanned=edges_scanned)
 
 

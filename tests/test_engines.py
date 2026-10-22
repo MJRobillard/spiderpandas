@@ -24,20 +24,57 @@ def build(case: GraphCase) -> spd.Graph:
     )
 
 
+def anchor_labels(mask) -> np.ndarray:
+    return np.where(np.array(mask, dtype=bool), 0, -1).astype(np.int64)
+
+
 @pytest.mark.parametrize("engine", ENGINES)
 @pytest.mark.parametrize(("matrix", "direction"), SEARCHES)
 @given(case=graph_cases(), k=st.one_of(st.none(), hops), data=st.data())
 def test_per_candidate_matches_oracle(engine, matrix, direction, case, k, data):
     adjacency = getattr(build(case), matrix)
     candidates = data.draw(st.lists(st.integers(0, case.n - 1), max_size=2 * case.n))
-    mask = np.array(case.mask, dtype=bool)
     result = get_engine(engine).per_candidate_bfs(
-        adjacency.indptr, adjacency.indices, mask, np.array(candidates, dtype=np.int64), k
+        adjacency.indptr,
+        adjacency.indices,
+        anchor_labels(case.mask),
+        np.array(candidates, dtype=np.int64),
+        k,
+        None,
+        False,
     )
     expected = oracle.distance_to(
         case.n, case.edges, case.mask, case.n if k is None else k, direction
     )
     assert result.distance.tolist() == [expected[v] for v in candidates]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize(
+    ("forward", "backward", "direction"),
+    [("out_csr", "in_csr", "out"), ("in_csr", "out_csr", "in")],
+)
+@given(case=graph_cases(), k=hops, data=st.data())
+def test_every_split_is_exact(engine, forward, backward, direction, case, k, data):
+    """Backward h hops from the anchors, then forward k - h from each candidate."""
+    g = build(case)
+    h = data.draw(st.integers(0, k))
+    kernels = get_engine(engine)
+    back, fwd = getattr(g, backward), getattr(g, forward)
+    labels = kernels.multi_source_bfs(
+        back.indptr, back.indices, np.array(case.mask, dtype=bool), h
+    ).distance
+    candidates = np.arange(case.n, dtype=np.int64)
+    exact = kernels.per_candidate_bfs(fwd.indptr, fwd.indices, labels, candidates, k, k - h, False)
+    assert exact.distance.tolist() == oracle.distance_to(
+        case.n, case.edges, case.mask, k, direction
+    )
+    # Reach-only searches stop at the first labeled node: reach stays exact.
+    reach = kernels.per_candidate_bfs(fwd.indptr, fwd.indices, labels, candidates, k, k - h, True)
+    assert (reach.distance >= 0).tolist() == oracle.has_within(
+        case.n, case.edges, case.mask, k, direction
+    )
+    assert reach.edges_scanned <= exact.edges_scanned
 
 
 @needs_numba
@@ -59,10 +96,12 @@ def test_multi_source_engines_agree_exactly(matrix, direction, case, k):
 @given(case=graph_cases(), k=hops)
 def test_compiled_per_candidate_never_reads_more(case, k):
     adjacency = build(case).out_csr
-    mask = np.array(case.mask, dtype=bool)
+    labels = anchor_labels(case.mask)
     candidates = np.arange(case.n, dtype=np.int64)
     numpy_result, numba_result = (
-        get_engine(name).per_candidate_bfs(adjacency.indptr, adjacency.indices, mask, candidates, k)
+        get_engine(name).per_candidate_bfs(
+            adjacency.indptr, adjacency.indices, labels, candidates, k, None, False
+        )
         for name in ("numpy", "numba")
     )
     assert numba_result.edges_scanned <= numpy_result.edges_scanned

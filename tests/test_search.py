@@ -176,3 +176,128 @@ class TestKernel:
         )
         assert result.edges_scanned <= adjacency.nnz
         assert result.layers >= result.distance.max()
+
+
+STRATEGIES = ["auto", "anchors", "candidates", "bidirectional"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("strategy", STRATEGIES)
+class TestStrategiesAgainstOracle:
+    @given(graph_cases(), st.integers(2, 4), directions, st.data())
+    def test_distance_for_candidates(self, engine, strategy, case, k, direction, data):
+        g = graph_from_case(case)
+        chosen = data.draw(st.lists(st.booleans(), min_size=case.n, max_size=case.n))
+        kwargs = dict(candidates=np.array(chosen), direction=direction, engine=engine)
+        if strategy == "bidirectional":
+            with pytest.raises(ValueError, match="applies to has_within"):
+                g.distance_to("is_anchor", max_hops=k, strategy=strategy, **kwargs)
+            return
+        observed = g.distance_to("is_anchor", max_hops=k, strategy=strategy, **kwargs)
+        expected = oracle.distance_to(case.n, case.edges, case.mask, k, direction)
+        assert observed.index.tolist() == [v for v in range(case.n) if chosen[v]]
+        assert as_oracle(observed) == [expected[v] for v in range(case.n) if chosen[v]]
+
+    @given(graph_cases(), st.integers(2, 4), directions, st.data())
+    def test_has_within_for_candidates(self, engine, strategy, case, k, direction, data):
+        g = graph_from_case(case)
+        chosen = data.draw(st.lists(st.booleans(), min_size=case.n, max_size=case.n))
+        observed = g.has_within(
+            "is_anchor",
+            k,
+            candidates=np.array(chosen),
+            direction=direction,
+            strategy=strategy,
+            engine=engine,
+        )
+        expected = oracle.has_within(case.n, case.edges, case.mask, k, direction)
+        assert observed.tolist() == [expected[v] for v in range(case.n) if chosen[v]]
+
+    @given(graph_cases(), st.integers(2, 4), directions)
+    def test_has_within_every_node(self, engine, strategy, case, k, direction):
+        g = graph_from_case(case)
+        observed = g.has_within(
+            "is_anchor", k, direction=direction, strategy=strategy, engine=engine
+        )
+        assert observed.tolist() == oracle.has_within(case.n, case.edges, case.mask, k, direction)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("strategy", ["auto", "anchors", "candidates"])
+@given(case=graph_cases(), direction=directions)
+def test_unlimited_distance_every_strategy(engine, strategy, case, direction):
+    g = graph_from_case(case)
+    observed = g.distance_to("is_anchor", direction=direction, strategy=strategy, engine=engine)
+    assert as_oracle(observed) == oracle.distance_to(
+        case.n, case.edges, case.mask, case.n, direction
+    )
+
+
+class TestPlans:
+    def test_plan_attached_to_results(self, family):
+        result = family.has_within("in_trouble", 2)
+        assert isinstance(result.attrs["plan"], spd.QueryPlan)
+        assert family.distance_to("in_trouble").attrs["plan"].max_hops is None
+
+    def test_forced_strategy_is_recorded(self, family):
+        plan = family.has_within("in_trouble", 3, strategy="bidirectional").attrs["plan"]
+        assert plan.strategy == "bidirectional"
+        assert 0 < plan.chosen.backward_hops < 3
+
+    def test_explain_matches_query(self, family):
+        plan = family.explain("in_trouble", 2, candidates="index == 'Hal'")
+        result = family.has_within("in_trouble", 2, candidates="index == 'Hal'")
+        assert result.attrs["plan"] == plan
+        assert result.index.tolist() == ["Hal"]
+
+    def test_explain_prints_options(self, family):
+        plan = family.explain("in_trouble", 2)
+        text = str(plan)
+        assert repr(plan) == text
+        assert "<- chosen" in text
+        assert text.count("\n") >= 7
+
+    def test_costs_frame(self, family):
+        costs = family.explain("in_trouble", 3).costs()
+        assert list(costs.columns) == [
+            "strategy",
+            "backward_hops",
+            "forward_hops",
+            "estimated_entries",
+            "chosen",
+        ]
+        assert costs["chosen"].sum() == 1
+        assert costs["backward_hops"].tolist() == [0, 1, 2, 3]
+
+    def test_unlimited_plan_has_two_options(self, family):
+        costs = family.explain("in_trouble").costs()
+        assert costs["strategy"].tolist() == ["anchors", "candidates"]
+        assert costs["backward_hops"].isna().tolist() == [True, False]
+
+    @pytest.mark.parametrize(("k", "query"), [(1, None), (None, None), (3, "distance_to")])
+    def test_bidirectional_only_for_reach_with_two_hops(self, family, k, query):
+        with pytest.raises(ValueError, match="applies to has_within"):
+            family.explain("in_trouble", k, query=query, strategy="bidirectional")
+
+    def test_distance_plans_consider_pure_strategies(self, family):
+        costs = family.explain("in_trouble", 3, query="distance_to").costs()
+        assert costs["strategy"].tolist() == ["candidates", "anchors"]
+
+    @pytest.mark.parametrize(
+        ("k", "query", "match"),
+        [(None, "has_within", "needs a hop limit"), (2, "count", "query must be")],
+    )
+    def test_explain_query_errors(self, family, k, query, match):
+        with pytest.raises(ValueError, match=match):
+            family.explain("in_trouble", k, query=query)
+
+    def test_unknown_strategy(self, family):
+        with pytest.raises(ValueError, match="strategy must be one of"):
+            family.has_within("in_trouble", 2, strategy="sideways")
+
+    def test_empty_candidates(self, family):
+        result = family.distance_to("in_trouble", candidates="index == 'Otto'")
+        assert result.empty
+
+    def test_both_direction_branching_factor(self, family):
+        assert family.explain("in_trouble", 2, direction="both").branching_factor > 0

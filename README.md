@@ -83,11 +83,21 @@ g.degree("in")  # Series indexed by node id
 g.distance_to("in_trouble", direction="in")  # <NA> where no anchor reaches
 g.has_within("in_trouble", 2, direction="in")  # is an anchor within 2 hops?
 g.features({"trouble": "in_trouble"}, ks=[1, 2, 3], direction="in")  # model-ready columns
+
+# Ask about some nodes only; the planner picks how to search.
+g.has_within("in_trouble", 2, candidates="index == 'Jamie'", direction="in")
+print(g.explain("in_trouble", 2, candidates="index == 'Jamie'", direction="in"))
 ```
 
 `direction="out"` (the default) asks whether a node can reach an anchor along
 its out-edges; `"in"` asks whether an anchor can reach the node; `"both"`
 ignores direction.
+
+A query planner chooses how to answer each query: one search outward from the
+anchors, one search from each candidate, or a bidirectional mix. It estimates
+the cost of each from load-time statistics and the exact degrees of the nodes
+involved. `g.explain(...)` prints the options and the choice, every result
+carries its plan in `result.attrs["plan"]`, and `strategy=` overrides it.
 
 When the anchors are a label you are trying to predict, build features from
 training labels only, so the test set does not leak into training.
@@ -108,14 +118,17 @@ On a 10M-edge graph, with both strategies compiled and single-threaded,
 answering "is an anchor within 2 hops?" for every node by searching from the
 anchors is about 50x faster than one search per node when 1% of nodes are
 anchors, and about 250x faster at 0.1%. Per-node search wins once the anchors
-touch more than about 1 / (mean degree) of the edges. See
-[`docs/theory.md`](docs/theory.md) and `benchmarks/bench_direction.py`.
+touch more than about 1 / (mean degree) of the edges. Choosing among these
+strategies and bidirectional mixes per query, the planner is on average
+7-9x faster than always searching from the anchors across 36 benchmark
+configurations. See [`docs/theory.md`](docs/theory.md),
+`benchmarks/bench_direction.py` and `benchmarks/bench_planner.py`.
 
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
 - [x] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
-- [ ] Candidate queries with an adaptive bidirectional planner and `.explain()`
+- [x] Candidate queries with a cost-based bidirectional planner and `explain()`
 - [ ] Distinct and walk counts
 - [ ] Benchmarks against NetworkX, networkit and rustworkx; first PyPI release
 - [ ] v0.2: Amazon Neptune / Gremlin backend, GraphBLAS backend
