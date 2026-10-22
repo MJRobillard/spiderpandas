@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked
+      - run: uv sync --locked --extra fast
       - run: uv run mypy
 
   test:
@@ -41,16 +41,27 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: uv sync --locked
-      - run: uv run pytest --cov --cov-report=term --cov-fail-under=90
+      - run: uv sync --locked --extra fast
+      - name: Tests (numpy and numba engines)
+        run: uv run pytest --cov --cov-report=term --cov-fail-under=90
+      - name: Numba kernels as plain Python
+        run: uv run pytest tests/test_engines.py tests/test_search.py
+        env:
+          NUMBA_DISABLE_JIT: "1"
 
   test-lowest:
-    name: test (lowest dependency versions)
+    name: test (lowest dependency versions, with and without numba)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.10"
-      - run: uv sync --resolution lowest-direct
-      - run: uv run pytest
+      - name: numpy engine only
+        run: |
+          uv sync --resolution lowest-direct
+          uv run pytest
+      - name: with the fast extra
+        run: |
+          uv sync --resolution lowest-direct --extra fast
+          uv run pytest

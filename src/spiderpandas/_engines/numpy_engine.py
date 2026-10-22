@@ -1,42 +1,27 @@
-"""Breadth-first search kernels over CSR adjacency.
+"""Reference engine: vectorized numpy kernels.
 
-Internal module: inputs and outputs are positional numpy arrays. The public,
-id-indexed API lives on :class:`spiderpandas.Graph`.
+Always available. Work is batched per frontier, so interpreter overhead is paid
+once per hop for the multi-source search, but once per candidate per hop for
+the per-candidate search.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 import numpy.typing as npt
 
-UNREACHED = -1
+from spiderpandas._engines.base import (
+    UNREACHED,
+    BoolArray,
+    CandidateResult,
+    Engine,
+    IndexArray,
+    SearchResult,
+)
 
 # A frontier is deduplicated by sorting while it holds fewer than n / RATIO
 # candidates, and by one linear scan of the distance array once it holds more.
 DENSE_FRONTIER_RATIO = 32
-
-IndexArray = npt.NDArray[np.integer]
-
-
-@dataclass(frozen=True)
-class SearchResult:
-    """Hop distances from a multi-source search, plus the work it did.
-
-    Attributes
-    ----------
-    distance : numpy.ndarray of int64
-        Hops from the nearest source, or ``UNREACHED``.
-    edges_scanned : int
-        Adjacency entries read; the quantity ``W`` in ``docs/theory.md``.
-    layers : int
-        Number of frontiers expanded.
-    """
-
-    distance: npt.NDArray[np.int64]
-    edges_scanned: int
-    layers: int
 
 
 def neighbors(indptr: IndexArray, indices: IndexArray, frontier: IndexArray) -> IndexArray:
@@ -54,7 +39,7 @@ def neighbors(indptr: IndexArray, indices: IndexArray, frontier: IndexArray) -> 
 def multi_source_bfs(
     indptr: IndexArray,
     indices: IndexArray,
-    sources: npt.NDArray[np.bool_],
+    sources: BoolArray,
     max_hops: int | None = None,
 ) -> SearchResult:
     """Search outward from every source at once.
@@ -96,3 +81,56 @@ def multi_source_bfs(
             frontier = np.unique(fresh)
             distance[frontier] = layer
     return SearchResult(distance=distance, edges_scanned=edges_scanned, layers=layer)
+
+
+def per_candidate_bfs(
+    indptr: IndexArray,
+    indices: IndexArray,
+    is_anchor: BoolArray,
+    candidates: IndexArray,
+    max_hops: int | None = None,
+) -> CandidateResult:
+    """Search separately from each candidate, stopping at the first anchor.
+
+    Each search expands whole layers, so it reads every entry of the layer in
+    which it first meets an anchor.
+
+    Parameters
+    ----------
+    indptr, indices : numpy.ndarray
+        CSR structure; row ``v`` lists the nodes one hop from ``v``.
+    is_anchor : numpy.ndarray of bool
+        Positional mask of the anchors.
+    candidates : numpy.ndarray of int
+        Positions to search from.
+    max_hops : int, optional
+        Give up after this many layers. ``None`` searches until the frontier
+        empties.
+
+    Returns
+    -------
+    CandidateResult
+    """
+    limit = len(is_anchor) if max_hops is None else max_hops
+    distance = np.full(len(candidates), UNREACHED, dtype=np.int64)
+    edges_scanned = 0
+    for i, v in enumerate(np.asarray(candidates)):
+        if is_anchor[v]:
+            distance[i] = 0
+            continue
+        seen: npt.NDArray[np.integer] = np.array([v])
+        frontier = seen
+        for layer in range(1, limit + 1):
+            reached = neighbors(indptr, indices, frontier)
+            edges_scanned += len(reached)
+            frontier = np.setdiff1d(np.unique(reached), seen, assume_unique=True)
+            if not len(frontier):
+                break
+            if is_anchor[frontier].any():
+                distance[i] = layer
+                break
+            seen = np.union1d(seen, frontier)
+    return CandidateResult(distance=distance, edges_scanned=edges_scanned)
+
+
+ENGINE = Engine("numpy", multi_source_bfs, per_candidate_bfs)

@@ -92,6 +92,25 @@ ignores direction.
 When the anchors are a label you are trying to predict, build features from
 training labels only, so the test set does not leak into training.
 
+## Performance
+
+Install the compiled engine for the fastest searches:
+
+```bash
+pip install "spiderpandas[fast]"
+```
+
+With it installed, searches run on compiled numba kernels automatically.
+Choose an engine explicitly with `spd.set_option("compute.engine", "numpy")`,
+a temporary `spd.option_context(...)`, or `engine=` on any query.
+
+On a 10M-edge graph, with both strategies compiled and single-threaded,
+answering "is an anchor within 2 hops?" for every node by searching from the
+anchors is about 50x faster than one search per node when 1% of nodes are
+anchors, and about 250x faster at 0.1%. Per-node search wins once the anchors
+touch more than about 1 / (mean degree) of the edges. See
+[`docs/theory.md`](docs/theory.md) and `benchmarks/bench_direction.py`.
+
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics

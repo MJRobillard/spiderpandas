@@ -1,17 +1,29 @@
-"""Search-direction benchmark: answer "is an anchor within k hops?" for every node.
+"""Search-direction benchmark: is an anchor within k hops of every node?
 
-Compares spiderpandas (one search outward from the anchors) with
+Separates the effect of the algorithm from the effect of the implementation
+with a 2x2 design, every cell single-threaded and checked for identical
+answers:
 
-- per-candidate search, the plan a Gremlin traversal follows: one search per
-  node over out-edges, stopping at the first anchor found. It is timed on a
-  random sample of candidates and extrapolated to the whole graph;
-- SciPy's compiled multi-source shortest paths
-  (``scipy.sparse.csgraph.dijkstra`` with ``min_only=True``);
-- optionally NetworkX per-candidate search (``--networkx``; use a smaller graph).
+    =========  ==========================  ======================
+               per-candidate (early exit)  from the anchors
+    =========  ==========================  ======================
+    numpy      A (sampled, extrapolated)   B
+    numba      C (every node)              D
+    =========  ==========================  ======================
+
+C / D is the algorithm's effect with both sides compiled. A / C and B / D are
+the implementation's effect with the algorithm held fixed.
+
+Independent compiled libraries (``--references``, needs the ``bench``
+dependency group) provide reference points: igraph and networkit searching from
+the anchors through a virtual super-source, and igraph's compiled per-candidate
+k-hop neighborhood (sampled; it cannot stop early). Graph construction time is
+reported separately from query time.
 
 Usage::
 
-    uv run python benchmarks/bench_direction.py [--nodes 1000000] [--edges 10000000]
+    uv sync --extra fast --group bench
+    uv run python benchmarks/bench_direction.py [--references] [--csv results.csv]
 """
 
 from __future__ import annotations
@@ -23,51 +35,16 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.sparse import csgraph
 
 import spiderpandas as spd
 from bench_load import power_law_edges
-from spiderpandas._search import neighbors
+from spiderpandas._engines import get_engine
 
 
 def timed(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> tuple[Any, float]:
     start = time.perf_counter()
     result = fn(*args, **kwargs)
     return result, time.perf_counter() - start
-
-
-def per_candidate(g: spd.Graph, v: int, k: int, is_anchor: np.ndarray) -> tuple[bool, int]:
-    """One candidate's search over out-edges, stopping at the first anchor."""
-    if is_anchor[v]:
-        return True, 0
-    indptr, indices = g.out_csr.indptr, g.out_csr.indices
-    seen = np.array([v])
-    frontier, work = seen, 0
-    for _ in range(k):
-        reached = neighbors(indptr, indices, frontier)
-        work += len(reached)
-        frontier = np.setdiff1d(np.unique(reached), seen, assume_unique=True)
-        if is_anchor[frontier].any():
-            return True, work
-        if not len(frontier):
-            break
-        seen = np.union1d(seen, frontier)
-    return False, work
-
-
-def all_per_candidate(
-    g: spd.Graph, sample: np.ndarray, k: int, is_anchor: np.ndarray
-) -> list[tuple[bool, int]]:
-    return [per_candidate(g, int(v), k, is_anchor) for v in sample]
-
-
-def all_networkx(nx_graph: Any, sample: np.ndarray, k: int, anchors: set[int]) -> list[bool]:
-    import networkx as nx
-
-    return [
-        not anchors.isdisjoint(nx.single_source_shortest_path_length(nx_graph, int(v), cutoff=k))
-        for v in sample
-    ]
 
 
 def choose_anchors(g: spd.Graph, scheme: str, size: int, rng: np.random.Generator) -> np.ndarray:
@@ -82,6 +59,67 @@ def choose_anchors(g: spd.Graph, scheme: str, size: int, rng: np.random.Generato
     return mask
 
 
+class References:
+    """igraph and networkit, each given its fastest route to the same answers."""
+
+    def __init__(self, src: np.ndarray, dst: np.ndarray, n: int) -> None:
+        import igraph as ig
+        import networkit as nk
+
+        self.nk, self.n = nk, n
+        start = time.perf_counter()
+        self.ig_graph = ig.Graph(n=n, edges=np.column_stack([src, dst]), directed=True)
+        self.ig_build_s = time.perf_counter() - start
+        start = time.perf_counter()
+        # Reversed edges: a search out of the super-source walks edges backward.
+        self.nk_graph = nk.Graph(n, directed=True)
+        self.nk_graph.addEdges((dst, src))
+        self.nk_build_s = time.perf_counter() - start
+
+    def igraph_within(self, anchors: np.ndarray, k: int) -> tuple[np.ndarray, float, float]:
+        """Super-source z with edges anchor -> z; nodes reaching z in k + 1 hops."""
+        start = time.perf_counter()
+        h = self.ig_graph.copy()
+        h.add_vertices(1)
+        h.add_edges([(int(a), self.n) for a in np.flatnonzero(anchors)])
+        setup = time.perf_counter() - start
+        reached, query = timed(h.neighborhood, self.n, order=k + 1, mode="in")
+        within = np.zeros(self.n, dtype=bool)
+        within[[v for v in reached if v != self.n]] = True
+        return within, query, setup
+
+    def networkit_distance(self, anchors: np.ndarray) -> tuple[np.ndarray, float, float]:
+        """Unlimited-depth distances from a super-source z with edges z -> anchor."""
+        start = time.perf_counter()
+        # The copy constructor drops direction unless it is restated.
+        g = self.nk.Graph(self.nk_graph, weighted=False, directed=True)
+        z = g.addNode()
+        sources = np.flatnonzero(anchors)
+        g.addEdges((np.full(len(sources), z), sources))
+        setup = time.perf_counter() - start
+        bfs = self.nk.distance.BFS(g, z, storePaths=False)
+        _, query = timed(bfs.run)
+        distance = np.asarray(bfs.getDistances()[: self.n])
+        return distance, query, setup
+
+    def igraph_per_candidate(self, sample: np.ndarray, k: int) -> float:
+        """Compiled per-candidate k-hop neighborhood; it cannot stop early."""
+        _, seconds = timed(self.ig_graph.neighborhood_size, sample.tolist(), order=k, mode="out")
+        return seconds / len(sample) * self.n
+
+
+def compile_numba() -> float:
+    """First call of each numba kernel in this process: compilation or cache load."""
+    g = spd.Graph.from_pandas(pd.DataFrame({"src": [0], "dst": [1]}), compute_stats=False)
+    engine = get_engine("numba")
+    start = time.perf_counter()
+    engine.multi_source_bfs(g.in_csr.indptr, g.in_csr.indices, np.array([True, False]), 1)
+    engine.per_candidate_bfs(
+        g.out_csr.indptr, g.out_csr.indices, np.array([True, False]), np.array([1]), 1
+    )
+    return time.perf_counter() - start
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--nodes", type=int, default=1_000_000)
@@ -89,72 +127,108 @@ def main() -> None:
     parser.add_argument("--prevalence", type=float, nargs="+", default=[0.001, 0.01, 0.1])
     parser.add_argument("--hops", type=int, nargs="+", default=[2, 3])
     parser.add_argument("--anchors", nargs="+", default=["uniform", "hubs"])
-    parser.add_argument("--sample", type=int, default=300, help="candidates timed per row")
-    parser.add_argument("--networkx", action="store_true", help="also time NetworkX")
+    parser.add_argument("--sample", type=int, default=300, help="candidates timed for cell A")
+    parser.add_argument("--references", action="store_true", help="also time igraph/networkit")
+    parser.add_argument("--csv", help="write the results table to this path")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
+    if "numba" not in spd.available_engines():
+        parser.error("the numba engine is required: uv sync --extra fast")
+    print(f"numba first-call time (compile or cache load): {compile_numba():.2f} s")
+
     rng = np.random.default_rng(args.seed)
     edges = power_law_edges(args.nodes, args.edges, 2.5, rng)
-    nodes = pd.DataFrame({"id": np.arange(args.nodes)})
-    g = spd.Graph.from_pandas(edges, nodes)
+    g = spd.Graph.from_pandas(edges, pd.DataFrame({"id": np.arange(args.nodes)}))
     n, m = g.n_nodes, g.stats.n_adjacent_pairs
-    print(f"{g}; branching factor {g.stats.branching_factor:.1f}\n")
+    print(f"{g}; branching factor {g.stats.branching_factor:.1f}")
 
-    nx_graph = None
-    if args.networkx:
-        import networkx as nx
+    refs = None
+    if args.references:
+        refs = References(edges["src"].to_numpy(), edges["dst"].to_numpy(), n)
+        print(f"build: igraph {refs.ig_build_s:.1f} s, networkit {refs.nk_build_s:.1f} s")
+    print()
 
-        nx_graph = nx.DiGraph()
-        nx_graph.add_nodes_from(range(n))
-        nx_graph.add_edges_from(zip(edges["src"], edges["dst"], strict=True))
-
+    numpy_engine, numba_engine = get_engine("numpy"), get_engine("numba")
+    forward = g.out_csr
+    everyone = np.arange(n, dtype=np.int64)
     rows = []
     for scheme in args.anchors:
         for p in args.prevalence:
             anchors = choose_anchors(g, scheme, max(1, int(p * n)), rng)
-            sample = rng.choice(n, min(args.sample, n), replace=False)
+            sample = rng.choice(n, min(args.sample, n), replace=False).astype(np.int64)
+            scheme_rows = []
             for k in args.hops:
-                within, t_spd = timed(g.has_within, anchors, k)
-                bfs = g._search(anchors, max_hops=k, direction="out")
-
-                sources = np.flatnonzero(anchors)
-                dist, t_scipy = timed(
-                    csgraph.dijkstra,
-                    g.in_csr,
-                    unweighted=True,
-                    indices=sources,
-                    min_only=True,
-                    limit=k,
+                b, t_b = timed(g.has_within, anchors, k, engine="numpy")
+                d, t_d = timed(g.has_within, anchors, k, engine="numba")
+                w_d = g._search(anchors, max_hops=k, direction="out", engine="numba").edges_scanned
+                c, t_c = timed(
+                    numba_engine.per_candidate_bfs,
+                    forward.indptr,
+                    forward.indices,
+                    anchors,
+                    everyone,
+                    k,
                 )
-                assert np.array_equal(np.isfinite(dist), within.to_numpy())
+                a, t_a = timed(
+                    numpy_engine.per_candidate_bfs,
+                    forward.indptr,
+                    forward.indices,
+                    anchors,
+                    sample,
+                    k,
+                )
+                truth = d.to_numpy()
+                assert np.array_equal(b.to_numpy(), truth)
+                assert np.array_equal(c.distance >= 0, truth)
+                assert np.array_equal(a.distance >= 0, truth[sample])
 
-                outcomes, t_sample = timed(all_per_candidate, g, sample, k, anchors)
-                assert [hit for hit, _ in outcomes] == within.to_numpy()[sample].tolist()
-                w_fwd = np.mean([w for _, w in outcomes]) * n
-                t_fwd = t_sample / len(sample) * n
-
+                t_a_all = t_a / len(sample) * n
                 row = {
                     "anchors": scheme,
                     "prevalence": p,
                     "edge_share": g.volume(anchors, "in") / m,
                     "k": k,
-                    "spiderpandas_s": t_spd,
-                    "scipy_s": t_scipy,
-                    "per_candidate_s": t_fwd,
-                    "speedup_vs_per_candidate": t_fwd / t_spd,
-                    "work_ratio": w_fwd / max(bfs.edges_scanned, 1),
-                    "predicted": m / max(g.volume(anchors, "in"), 1),
+                    "A_s": t_a_all,
+                    "B_s": t_b,
+                    "C_s": t_c,
+                    "D_s": t_d,
+                    "algorithm_time_C/D": t_c / t_d,
+                    "algorithm_work_C/D": c.edges_scanned / max(w_d, 1),
+                    "impl_per_candidate_A/C": t_a_all / t_c,
+                    "impl_from_anchors_B/D": t_b / t_d,
                 }
-                if nx_graph is not None:
-                    target = set(np.flatnonzero(anchors).tolist())
-                    _, t_nx = timed(all_networkx, nx_graph, sample, k, target)
-                    row["networkx_s"] = t_nx / len(sample) * n
-                rows.append(row)
+                if refs is not None:
+                    within, t_ig, setup_ig = refs.igraph_within(anchors, k)
+                    assert np.array_equal(within, truth)
+                    row["igraph_s"] = t_ig
+                    row["igraph_setup_s"] = setup_ig
+                    row["igraph_per_candidate_s"] = refs.igraph_per_candidate(sample, k)
+                scheme_rows.append(row)
+                print(
+                    f"{scheme:8s} p={p:<6} k={k}  C/D time {row['algorithm_time_C/D']:8.1f}x"
+                    f"  work {row['algorithm_work_C/D']:8.1f}x",
+                    flush=True,
+                )
+
+            if refs is not None:
+                full, t_full = timed(g.distance_to, anchors, engine="numba")
+                distance, t_nk, setup_nk = refs.networkit_distance(anchors)
+                reached = full.notna().to_numpy()
+                assert np.array_equal(distance < np.finfo(float).max / 2, reached)
+                assert np.array_equal(distance[reached] - 1, full.to_numpy()[reached])
+                for row in scheme_rows:
+                    row["D_unlimited_s"] = t_full
+                    row["networkit_unlimited_s"] = t_nk
+                    row["networkit_setup_s"] = setup_nk
+            rows.extend(scheme_rows)
 
     table = pd.DataFrame(rows)
-    with pd.option_context("display.width", 200, "display.max_columns", 20):
+    with pd.option_context("display.width", 250, "display.max_columns", 30):
+        print()
         print(table.round(3).to_string(index=False))
+    if args.csv:
+        table.to_csv(args.csv, index=False)
 
 
 if __name__ == "__main__":

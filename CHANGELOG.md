@@ -16,11 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `direction="out" | "in" | "both"`.
 - The search kernel switches each frontier between a sorted sparse form and
   a dense scan by size, staying bounded by one pass over the edges.
-- Direction benchmark (`benchmarks/bench_direction.py`): at 1% anchor
-  prevalence on a 10M-edge graph, 99x less work than per-candidate search
-  with early termination, and 2-15x faster than SciPy's compiled
-  multi-source shortest paths across all measured settings. The work
-  crossover lies between 30% and 50% of edge volume.
+- Search engines selected with the pandas-style option `compute.engine`
+  (`spd.set_option`, `spd.get_option`, `spd.option_context`) or a per-call
+  `engine=` argument: `numpy` (always available) and `numba` (compiled,
+  installed with `pip install "spiderpandas[fast]"`); `"auto"` prefers numba.
+  Every engine passes the same oracle tests.
+- Per-candidate search kernel (one search per node, stopping at the first
+  anchor discovered), the strategy the planner will use when anchors are
+  common or candidates few.
+- Direction benchmark (`benchmarks/bench_direction.py`) with a 2x2 design
+  separating algorithm from implementation, plus igraph and networkit
+  references. With both strategies compiled, searching from the anchors does
+  51x less work and runs 55x faster at 1% anchor prevalence on a 10M-edge
+  graph, and about 1,000x less work at 0.1%. The crossover sits at an anchor
+  edge share of about 1 / mean degree (10% on that graph).
 - `Graph.from_pandas` builds a graph from an edge table and an optional node
   table. Node ids of any hashable type are mapped to internal positions;
   parallel edges are kept as multiplicities and self-loops are preserved.

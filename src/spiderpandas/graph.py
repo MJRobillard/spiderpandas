@@ -11,7 +11,8 @@ import numpy.typing as npt
 import pandas as pd
 import scipy.sparse as sp
 
-from spiderpandas._search import UNREACHED, SearchResult, multi_source_bfs
+from spiderpandas._config import get_option
+from spiderpandas._engines import UNREACHED, SearchResult, get_engine
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
@@ -360,6 +361,7 @@ class Graph:
         *,
         max_hops: int | None = None,
         direction: SearchDirection = "out",
+        engine: str | None = None,
     ) -> pd.Series:
         """Return the number of hops from every node to its nearest anchor.
 
@@ -380,6 +382,9 @@ class Graph:
             (can this node reach an anchor?), ``"in"`` follows them backward
             (can an anchor reach this node?), and ``"both"`` ignores
             direction.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the search. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
 
         Returns
         -------
@@ -415,7 +420,7 @@ class Graph:
         >>> g.distance_to("genius", direction="both").tolist()
         [2, 1, 0, 1, 2]
         """
-        result = self._search(anchors, max_hops=max_hops, direction=direction)
+        result = self._search(anchors, max_hops=max_hops, direction=direction, engine=engine)
         values = pd.arrays.IntegerArray(result.distance, result.distance == UNREACHED)
         return pd.Series(values, index=self.ids, name="distance")
 
@@ -425,6 +430,7 @@ class Graph:
         k: int,
         *,
         direction: SearchDirection = "out",
+        engine: str | None = None,
     ) -> pd.Series:
         """Return whether an anchor lies within `k` hops of every node.
 
@@ -437,6 +443,9 @@ class Graph:
             Largest number of hops allowed.
         direction : {"out", "in", "both"}, default "out"
             Which paths count; see :meth:`distance_to`.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the search. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
 
         Returns
         -------
@@ -461,7 +470,7 @@ class Graph:
         Name: within_2, dtype: bool
         """
         _check_hops(k, "k")
-        result = self._search(anchors, max_hops=k, direction=direction)
+        result = self._search(anchors, max_hops=k, direction=direction, engine=engine)
         return pd.Series(result.distance != UNREACHED, index=self.ids, name=f"within_{k}")
 
     def features(
@@ -470,6 +479,7 @@ class Graph:
         ks: Iterable[int] = (1, 2, 3),
         *,
         direction: SearchDirection = "out",
+        engine: str | None = None,
     ) -> pd.DataFrame:
         """Build hop-proximity feature columns for one or more anchor sets.
 
@@ -486,6 +496,9 @@ class Graph:
             to ``max(ks)`` hops.
         direction : {"out", "in", "both"}, default "out"
             Which paths count; see :meth:`distance_to`.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the search. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
 
         Returns
         -------
@@ -525,7 +538,9 @@ class Graph:
             _check_hops(k, "ks")
         columns: dict[str, Any] = {}
         for prefix, selection in anchors.items():
-            result = self._search(selection, max_hops=hop_limits[-1], direction=direction)
+            result = self._search(
+                selection, max_hops=hop_limits[-1], direction=direction, engine=engine
+            )
             reached = result.distance != UNREACHED
             columns[f"{prefix}_distance"] = pd.arrays.IntegerArray(result.distance, ~reached)
             for k in hop_limits:
@@ -533,12 +548,19 @@ class Graph:
         return pd.DataFrame(columns, index=self.ids)
 
     def _search(
-        self, anchors: Selection, *, max_hops: int | None, direction: SearchDirection
+        self,
+        anchors: Selection,
+        *,
+        max_hops: int | None,
+        direction: SearchDirection,
+        engine: str | None = None,
     ) -> SearchResult:
         if max_hops is not None:
             _check_hops(max_hops, "max_hops")
+        kernels = get_engine(engine or get_option("compute.engine"))
         adjacency = self._search_adjacency(direction)
-        return multi_source_bfs(adjacency.indptr, adjacency.indices, self._mask(anchors), max_hops)
+        mask = self._mask(anchors)
+        return kernels.multi_source_bfs(adjacency.indptr, adjacency.indices, mask, max_hops)
 
     def _search_adjacency(self, direction: SearchDirection) -> sp.csr_array:
         # A node reaches an anchor along out-edges exactly when the anchor

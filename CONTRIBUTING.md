@@ -17,7 +17,7 @@ spiderpandas uses [uv](https://docs.astral.sh/uv/) for environments.
 ```bash
 git clone https://github.com/MJRobillard/spiderpandas
 cd spiderpandas
-uv sync                      # creates .venv with runtime + dev dependencies
+uv sync --extra fast         # .venv with runtime, dev and numba dependencies
 uv run pre-commit install    # lint and format on every commit
 ```
 
@@ -47,6 +47,19 @@ When you add a query or a strategy:
 2. Add a property test comparing your implementation against it.
 3. If it changes performance, include before/after numbers from
    `benchmarks/` in the pull request.
+
+## Engines
+
+Searches run on interchangeable engines in `src/spiderpandas/_engines/`:
+`numpy` (the always-available reference) and `numba` (compiled, from the
+`fast` extra). Every engine implements the same kernels and must pass the same
+oracle tests, which run once per installed engine. When changing a numba
+kernel:
+
+- Debug it as plain Python with `NUMBA_DISABLE_JIT=1 uv run pytest tests/test_engines.py`.
+- Keep it single-threaded unless the change is explicitly about parallelism, so
+  benchmarks keep comparing algorithms rather than core counts.
+- Benchmarks need `uv sync --extra fast --group bench`.
 
 ## Style
 

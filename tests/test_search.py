@@ -6,7 +6,7 @@ from hypothesis import strategies as st
 
 import oracle
 import spiderpandas as spd
-from spiderpandas._search import multi_source_bfs, neighbors
+from spiderpandas._engines.numpy_engine import multi_source_bfs, neighbors
 from strategies import GraphCase, directions, graph_cases, hops
 
 
@@ -37,32 +37,36 @@ def family():
     return spd.Graph.from_pandas(edges, nodes)
 
 
+ENGINES = spd.available_engines()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
 class TestAgainstOracle:
     @given(graph_cases(), hops, directions)
-    def test_distance_to(self, case, k, direction):
+    def test_distance_to(self, engine, case, k, direction):
         g = graph_from_case(case)
-        observed = g.distance_to("is_anchor", max_hops=k, direction=direction)
+        observed = g.distance_to("is_anchor", max_hops=k, direction=direction, engine=engine)
         expected = oracle.distance_to(case.n, case.edges, case.mask, k, direction)
         assert as_oracle(observed) == expected
 
     @given(graph_cases(), directions)
-    def test_unlimited_distance(self, case, direction):
+    def test_unlimited_distance(self, engine, case, direction):
         g = graph_from_case(case)
-        observed = g.distance_to("is_anchor", direction=direction)
+        observed = g.distance_to("is_anchor", direction=direction, engine=engine)
         expected = oracle.distance_to(case.n, case.edges, case.mask, case.n, direction)
         assert as_oracle(observed) == expected
 
     @given(graph_cases(), hops, directions)
-    def test_has_within(self, case, k, direction):
+    def test_has_within(self, engine, case, k, direction):
         g = graph_from_case(case)
-        observed = g.has_within("is_anchor", k, direction=direction)
+        observed = g.has_within("is_anchor", k, direction=direction, engine=engine)
         expected = oracle.has_within(case.n, case.edges, case.mask, k, direction)
         assert observed.tolist() == expected
 
     @given(graph_cases(), st.sets(hops, min_size=1, max_size=3), directions)
-    def test_features(self, case, ks, direction):
+    def test_features(self, engine, case, ks, direction):
         g = graph_from_case(case)
-        frame = g.features({"a": "is_anchor"}, ks=ks, direction=direction)
+        frame = g.features({"a": "is_anchor"}, ks=ks, direction=direction, engine=engine)
         expected = oracle.distance_to(case.n, case.edges, case.mask, max(ks), direction)
         assert as_oracle(frame["a_distance"]) == expected
         for k in ks:

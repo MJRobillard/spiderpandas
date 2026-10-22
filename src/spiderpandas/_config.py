@@ -1,0 +1,118 @@
+"""Library-wide options, with the same interface as pandas' option system."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from spiderpandas._engines import ENGINE_NAMES
+
+__all__ = ["get_option", "option_context", "set_option"]
+
+
+def _validate_engine(value: Any) -> None:
+    if value not in ENGINE_NAMES:
+        raise ValueError(f"compute.engine must be one of {list(ENGINE_NAMES)}, got {value!r}")
+
+
+_DEFAULTS: dict[str, Any] = {
+    "compute.engine": os.environ.get("SPIDERPANDAS_ENGINE", "auto"),
+}
+_VALIDATORS: dict[str, Callable[[Any], None]] = {
+    "compute.engine": _validate_engine,
+}
+for _key, _value in _DEFAULTS.items():
+    _VALIDATORS[_key](_value)
+_options: dict[str, Any] = dict(_DEFAULTS)
+
+
+def _check_key(key: str) -> None:
+    if key not in _options:
+        raise KeyError(f"no option {key!r}; available options: {sorted(_options)}")
+
+
+def get_option(key: str) -> Any:
+    """Return the current value of an option.
+
+    Parameters
+    ----------
+    key : str
+        Option name. Available options:
+
+        ``compute.engine`` : {"auto", "numpy", "numba"}, default "auto"
+            Engine that runs graph searches. ``"auto"`` uses ``"numba"`` when
+            it is installed (``pip install "spiderpandas[fast]"``) and
+            ``"numpy"`` otherwise. The environment variable
+            ``SPIDERPANDAS_ENGINE`` sets the default.
+
+    Returns
+    -------
+    object
+
+    Raises
+    ------
+    KeyError
+        If no option is called `key`.
+
+    Examples
+    --------
+    >>> import spiderpandas as spd
+    >>> spd.get_option("compute.engine") in {"auto", "numpy", "numba"}
+    True
+    """
+    _check_key(key)
+    return _options[key]
+
+
+def set_option(key: str, value: Any) -> None:
+    """Set the value of an option.
+
+    Parameters
+    ----------
+    key : str
+        Option name; see :func:`get_option`.
+    value : object
+        New value.
+
+    Raises
+    ------
+    KeyError
+        If no option is called `key`.
+    ValueError
+        If `value` is not valid for the option.
+    """
+    _check_key(key)
+    _VALIDATORS[key](value)
+    _options[key] = value
+
+
+@contextmanager
+def option_context(*args: Any) -> Iterator[None]:
+    """Set options temporarily, restoring their previous values on exit.
+
+    Parameters
+    ----------
+    *args : str, object
+        Alternating option names and values, as in
+        :func:`pandas.option_context`.
+
+    Examples
+    --------
+    >>> import spiderpandas as spd
+    >>> with spd.option_context("compute.engine", "numpy"):
+    ...     spd.get_option("compute.engine")
+    'numpy'
+    """
+    if len(args) % 2:
+        raise ValueError("option_context needs alternating option names and values")
+    pairs = list(zip(args[::2], args[1::2], strict=True))
+    previous = [(key, get_option(key)) for key, _ in pairs]
+    try:
+        for key, value in pairs:
+            set_option(key, value)
+        yield
+    finally:
+        for key, value in previous:
+            _options[key] = value

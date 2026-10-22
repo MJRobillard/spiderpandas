@@ -31,6 +31,9 @@ dependencies = [
     "pandas>=2.0",
 ]
 
+[project.optional-dependencies]
+fast = ["numba>=0.59"]
+
 [project.urls]
 Homepage = "https://github.com/MJRobillard/spiderpandas"
 Documentation = "https://github.com/MJRobillard/spiderpandas/tree/main/docs"
@@ -48,6 +51,11 @@ dev = [
     "pandas-stubs>=2.2",
     "scipy-stubs>=1.14",
     "pre-commit>=3.8",
+]
+bench = [
+    "igraph>=0.11",
+    "networkit>=11",
+    "networkx>=3.2",
 ]
 
 [tool.hatch.version]
@@ -67,6 +75,8 @@ doctest_optionflags = ["NORMALIZE_WHITESPACE"]
 [tool.coverage.run]
 source = ["spiderpandas"]
 branch = true
+# Compiled kernels are not traced; the oracle tests run them under both engines.
+omit = ["*/_engines/numba_engine.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -75,6 +85,14 @@ skip_covered = true
 [tool.mypy]
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["numba", "numba.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["spiderpandas._engines.numba_engine"]
+disallow_untyped_decorators = false
 
 [tool.ruff]
 line-length = 100

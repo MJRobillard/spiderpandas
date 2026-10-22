@@ -80,11 +80,23 @@ $$
 where $L_i(v)$ is the $i$-th layer around $v$. Either way the cost is
 proportional to $\lvert T\rvert$, and for whole-graph features $T=V$.
 
-For reach and distance, a candidate's search may also stop at the first
-anchor it meets. Early termination costs nothing when anchors are rare, since
-most searches never meet one, but it makes the candidate side cheap when
-anchors are common. It is the reason a crossover exists (§5). Counts and
-other whole-neighborhood features cannot stop early.
+For reach and distance, a candidate's search may also stop the moment it
+discovers an anchor. Early termination costs nothing when anchors are rare,
+since most searches never meet one, but it makes the candidate side cheap
+when anchors are common, and it is the reason a crossover exists (§5).
+Counts and other whole-neighborhood features cannot stop early.
+
+Early termination has a simple cost model. Following an edge lands on a node
+with probability proportional to its in-degree, so each adjacency entry a
+search reads points to an anchor with probability close to the anchors'
+*edge share*
+
+$$
+s=\frac{\mathrm{vol}_{in}(S)}{m}.
+$$
+
+A search that stops at its first anchor therefore reads about $1/s$ entries,
+unless its $k$-hop neighborhood is smaller than that.
 
 ## 3. Cost of answering from the anchors
 
@@ -163,45 +175,73 @@ hops. Beyond $i^\ast$, $W_{bwd}$ is capped at $m$: a single full search
 that answers every $k$ at once. $W_{fwd}$ is not capped, because each
 candidate repeats its own search.
 
-**Measured.** `benchmarks/bench_direction.py` answers reach for all
-$n=10^6$ nodes of a heavy-tailed graph with $m=10^7$ edges and $\kappa=9.7$.
-Work is adjacency entries scanned; the candidate side stops at the first
-anchor, the strongest form of that strategy. Anchors are drawn uniformly or
-in proportion to degree ("hubs").
+**Common anchors.** The estimate above assumes the candidate side explores
+whole neighborhoods. When anchors are common enough that candidate searches
+stop early (§2), each reads about $1/s$ entries, while the anchor side has
+saturated at about $m$:
 
-| anchors | prevalence | edge share $\mathrm{vol}_{in}(S)/m$ | predicted $m/\mathrm{vol}_{in}(S)$ | measured work ratio, $k=2$ | $k=3$ |
-|---|---|---|---|---|---|
-| uniform | 0.1% | 0.1% | 1206 | 1194 | 1104 |
-| uniform | 1% | 1.0% | 102 | 99 | 64 |
-| hubs | 0.1% | 1.2% | 84 | 75 | 52 |
-| hubs | 1% | 6.9% | 15 | 9.1 | 5.5 |
-| uniform | 10% | 10.2% | 9.8 | 5.1 | 3.4 |
-| uniform | 30% | 30.1% | 3.3 | 1.4 | 1.3 |
-| uniform | 50% | 50.0% | 2.0 | 0.55 | 0.53 |
-| hubs | 30% | 51.1% | 2.0 | 0.56 | 0.54 |
+$$
+\frac{W_{fwd}}{W_{bwd}}\approx\frac{n/s}{m}=\frac{1}{s\,\bar d}.
+$$
 
-Three conclusions follow.
+The two regimes meet at a crossover edge share of
+
+$$
+\boxed{\ s^\ast\approx\frac{1}{\bar d}\ }
+$$
+
+Below $s^\ast$, searching from the anchors does less work; above it,
+searching from the candidates with early termination does. The crossover
+depends on the mean degree, not on the prevalence of the anchors.
+
+**Measured.** `benchmarks/bench_direction.py` answers reach for every node of
+a heavy-tailed graph with $n=10^6$, $m=10^7$, $\bar d=10$ and $\kappa=9.7$.
+To separate the algorithm from its implementation, both strategies run in
+both a vectorized numpy engine and a compiled, single-threaded numba engine,
+and all four agree on every answer. The candidate side stops the moment it
+discovers an anchor, the strongest form of that strategy. Anchors are drawn
+uniformly or in proportion to degree ("hubs").
+
+With both strategies compiled, so that only the algorithm differs:
+
+| anchors | prevalence | edge share $s$ | work ratio, $k=2$ | $k=3$ | time ratio, $k=2$ | $k=3$ |
+|---|---|---|---|---|---|---|
+| uniform | 0.1% | 0.08% | 1018 | 691 | 257 | 679 |
+| uniform | 1% | 0.98% | 51 | 20 | 55 | 30 |
+| hubs | 0.1% | 1.2% | 40 | 15 | 52 | 15 |
+| hubs | 1% | 6.9% | 3.0 | 1.5 | 3.8 | 2.3 |
+| uniform | 10% | 10.2% | 1.6 | 0.94 | 2.3 | 1.5 |
+| hubs | 10% | 26.5% | 0.37 | 0.31 | 0.73 | 0.89 |
+
+Four conclusions follow.
 
 1. **Edge share, not prevalence, sets the speedup.** Hub anchors at 0.1%
-   prevalence touch 1.2% of the edges; the prediction from edge share (84×)
-   matches the measurement (75×), while $1/p$ would claim 1000×. A
-   threshold on prevalence alone is wrong by an order of magnitude whenever
-   the anchors are not typical nodes.
-2. **$m/\mathrm{vol}_{in}(S)$ is accurate while anchors are rare and an
-   upper bound otherwise.** As anchors become common, early termination
-   shortens the candidate-side searches and saturation (§5) caps the anchor
-   side, both of which pull the measured ratio below the prediction.
-3. **The crossover sits between 30% and 50% edge share** for reach and
-   distance, at the same edge share whether the anchors are uniform or hubs.
-   Below it, searching from the anchors does less work; above it, searching
-   from the candidates with early termination does. For counts and
-   whole-neighborhood features there is no crossover: the anchor side is
-   bounded by $m$ and the candidate side by $n$ searches.
+   prevalence perform like uniform anchors at about 1%, because they touch
+   1.2% of the edges. A threshold on prevalence alone is wrong by an order
+   of magnitude whenever the anchors are not typical nodes.
+2. **The crossover sits at $s^\ast\approx 1/\bar d$**, 10% on this graph. At
+   $s=10.2\%$ the work ratio is 0.94–1.6; at $s=26.5\%$ the model predicts
+   0.38 and the measurement is 0.31–0.37.
+3. **With rare anchors the advantage is two to three orders of magnitude**
+   in work and time alike: about 50× at 1% uniform prevalence and about
+   1,000× at 0.1%.
+4. **Implementation and algorithm are separate effects.** With the
+   algorithm held fixed, compiling the per-candidate strategy speeds it up
+   52–379×, because the numpy version pays interpreter overhead once per
+   candidate per hop; compiling the anchor-side search speeds it up only
+   1–3.3×, because the numpy version already does its work in a handful of
+   vectorized calls. Comparing an interpreted per-candidate search with a
+   vectorized anchor search multiplies both effects and overstates the
+   algorithm's contribution, which is why the table above compares compiled
+   with compiled.
 
-Wall-clock speedups in the same run are larger (80–11,000×) because each
-candidate-side search pays interpreter overhead. Against a compiled
-per-candidate search the time ratio approaches the work ratio, which is the
-figure to compare across implementations.
+**Independent references.** On the same graph, igraph answers the
+$k$-limited question through a virtual super-source in 1.2–3.9× the time of
+the compiled anchor search, after an 8 s graph copy per anchor set to attach
+the super-source; networkit's compiled breadth-first search from a
+super-source takes 0.40–0.45 s for unlimited depth, against 0.24–0.30 s here.
+igraph's compiled per-candidate $k$-hop neighborhood, which cannot stop
+early, needs 16–145 s for all nodes.
 
 ## 6. Small candidate sets: meeting in the middle
 
@@ -278,11 +318,11 @@ $W_{fwd}$, but the factor $\lvert T\rvert$ remains.
 
 ## 8. When it does not win
 
-- **Common anchors.** Once the anchors touch more than roughly 30–50% of
-  the edges, searching from the candidates with early termination does less
-  work (§5). The query planner (in development) is designed to compare
-  volumes rather than apply a prevalence threshold, so that it switches
-  sides automatically.
+- **Common anchors.** Once the anchors' edge share exceeds about
+  $1/\bar d$ (10% on the benchmark graph), searching from the candidates with
+  early termination does less work (§5). The query planner (in development)
+  is designed to compare these costs rather than apply a prevalence
+  threshold, so that it switches sides automatically.
 - **Clustered anchors (homophily).** If $S$ is concentrated in one region,
   layers overlap sooner and saturate earlier. The search remains bounded by
   $m$, but the advantage over a small $T$ shrinks.
