@@ -52,6 +52,10 @@ jobs:
   test-lowest:
     name: test (lowest dependency versions, with and without numba)
     runs-on: ubuntu-latest
+    env:
+      # Applies to every uv command, including the sync that uv run performs;
+      # otherwise uv run would restore the locked (newest) versions.
+      UV_RESOLUTION: lowest-direct
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -59,9 +63,9 @@ jobs:
           python-version: "3.10"
       - name: numpy engine only
         run: |
-          uv sync --resolution lowest-direct
-          uv run pytest
+          uv run --exact python -c "import numpy, scipy, pandas; print(numpy.__version__, scipy.__version__, pandas.__version__)"
+          uv run --exact pytest
       - name: with the fast extra
         run: |
-          uv sync --resolution lowest-direct --extra fast
-          uv run pytest
+          uv run --exact --extra fast python -c "import numba, numpy; print(numba.__version__, numpy.__version__)"
+          uv run --exact --extra fast pytest
