@@ -394,9 +394,15 @@ $W_{fwd}$, but the factor $\lvert T\rvert$ remains.
   layers overlap sooner and saturate earlier. The search remains bounded by
   $m$, but the advantage over a small $T$ shrinks.
 - **Distinct counts per node.** "How many distinct members of $S$ lie within
-  $k$ hops of each node" cannot be read off one multi-source search. It needs
-  one search per member of $S$, costing $\sum_{s\in S}\mathrm{vol}(B_k(s))$.
-  That is still proportional to $\lvert S\rvert$ rather than $n$.
+  $k$ hops of each node" cannot be read off one multi-source search, and no
+  search can stop early. It needs either one search per anchor, costing
+  about $\mathrm{vol}_{in}(S)\,G(k)$, or one per candidate, costing about
+  $\mathrm{vol}_{out}(T)\,G(k)$, each search capped at $m$; the planner runs
+  the cheaper. The anchor side still scales with $\lvert S\rvert$ rather
+  than $n$: on the benchmark graph, counting 10,000 anchors (1%) within 3
+  hops for every node takes 0.47 s from the anchors and 36 s from the nodes
+  (`benchmarks/bench_counts.py`). Walk counts are cheaper still, $A^k\mathbf
+  1_S$ in $k$ sparse matrix-vector products, about 0.1 s for every node.
 
 ## References
 

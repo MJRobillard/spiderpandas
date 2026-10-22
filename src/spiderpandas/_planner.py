@@ -4,8 +4,10 @@ A reach query within ``k`` hops is answered by searching ``h`` hops backward
 from the anchors, labeling every node reached with its exact distance, then
 ``k - h`` hops forward from each candidate toward those labels. ``h = k`` is
 the search from the anchors, ``h = 0`` the per-candidate search, and anything
-in between is bidirectional. The planner estimates the adjacency entries each
-split reads and picks the cheapest; ``docs/theory.md`` derives the model.
+in between is bidirectional. Distinct counts cannot stop early or share
+labels, so they choose between one search per anchor and one per candidate.
+The planner estimates the adjacency entries each option reads and picks the
+cheapest; ``docs/theory.md`` derives the model.
 """
 
 from __future__ import annotations
@@ -14,9 +16,10 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-__all__ = ["Option", "QueryPlan", "plan_reach"]
+__all__ = ["Option", "QueryPlan", "plan_query"]
 
 STRATEGIES = ("auto", "anchors", "candidates", "bidirectional")
+QUERIES = ("has_within", "distance_to", "count_within")
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class QueryPlan:
 
     Attributes
     ----------
+    query : {"has_within", "distance_to", "count_within"}
+        The query planned.
     max_hops : int or None
         Hop limit of the query; ``None`` means unlimited.
     direction : str
@@ -70,6 +75,7 @@ class QueryPlan:
         The option that will run.
     """
 
+    query: str
     max_hops: int | None
     direction: str
     engine: str
@@ -104,9 +110,10 @@ class QueryPlan:
         return frame.astype({"backward_hops": "Int64", "forward_hops": "Int64"})
 
     def __str__(self) -> str:
-        hops = "unlimited hops" if self.max_hops is None else f"{self.max_hops} hops"
+        limit = "max_hops" if self.query == "distance_to" else "k"
         lines = [
-            f"QueryPlan: reach within {hops}, direction={self.direction!r}, engine={self.engine!r}",
+            f"QueryPlan for {self.query}({limit}={self.max_hops}), "
+            f"direction={self.direction!r}, engine={self.engine!r}",
             f"  anchors     {_nodes(self.n_anchors)}, edge share {self.edge_share:.2%}",
             f"  candidates  {_nodes(self.n_candidates)}",
             f"  graph       {_nodes(self.n_nodes)}, mean degree {self.mean_degree:.1f}, "
@@ -136,8 +143,9 @@ def _growth(branching: float, hops: int) -> float:
     return float(sum(branching**i for i in range(hops)))
 
 
-def plan_reach(
+def plan_query(
     *,
+    query: str,
     max_hops: int | None,
     direction: str,
     engine: str,
@@ -149,12 +157,16 @@ def plan_reach(
     candidate_volume: int,
     branching_factor: float,
     strategy: str = "auto",
-    exact: bool = False,
 ) -> QueryPlan:
-    """Estimate the cost of each way to answer a reach query and choose one.
+    """Estimate the cost of each way to answer a query and choose one.
 
     Parameters
     ----------
+    query : {"has_within", "distance_to", "count_within"}
+        Reach queries consider every split of the hop budget. Exact distances
+        can stop a candidate's search early only on an anchor itself, so they
+        consider the two pure strategies. Distinct counts consider one search
+        per anchor against one per candidate.
     max_hops : int or None
         Hop limit; ``None`` means unlimited.
     direction : str
@@ -174,10 +186,6 @@ def plan_reach(
     strategy : {"auto", "anchors", "candidates", "bidirectional"}
         ``"auto"`` chooses the cheapest option; any other value restricts the
         choice to that strategy.
-    exact : bool, default False
-        Plan for exact distances rather than reach. A search from a candidate
-        can then stop early only on an anchor itself, so bidirectional splits
-        are not considered.
 
     Returns
     -------
@@ -185,6 +193,8 @@ def plan_reach(
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy must be one of {list(STRATEGIES)}, got {strategy!r}")
+    if query not in QUERIES:
+        raise ValueError(f"query must be one of {list(QUERIES)}, got {query!r}")
     m = max(n_entries, 1)
     share = anchor_volume / m
     per_candidate_degree = candidate_volume / n_candidates if n_candidates else 0.0
@@ -198,12 +208,22 @@ def plan_reach(
         return n_candidates * per_search
 
     options: list[Option] = []
-    if max_hops is None:
+    if query == "count_within":
+        if max_hops is None:
+            raise ValueError("count_within needs a hop limit k")
+        # Counting cannot stop early: every search explores its whole
+        # k-neighborhood, which is never more than the whole graph.
+        growth = _growth(kappa, max_hops)
+        from_anchors = min(n_anchors * m, anchor_volume * growth)
+        from_candidates = min(n_candidates * m, candidate_volume * growth)
+        options.append(Option("candidates", 0, max_hops, float(from_candidates)))
+        options.append(Option("anchors", max_hops, 0, float(from_anchors)))
+    elif max_hops is None:
         # Unlimited depth: the search from the anchors ends up reading every entry.
         options.append(Option("anchors", None, 0, float(m if n_anchors else 0)))
         options.append(Option("candidates", 0, None, forward_cost(share, None)))
     else:
-        splits = (0, max_hops) if exact else range(max_hops + 1)
+        splits = (0, max_hops) if query == "distance_to" else range(max_hops + 1)
         for h in dict.fromkeys(splits):
             backward = min(m, anchor_volume * _growth(kappa, h)) if h else 0.0
             f = max_hops - h
@@ -220,6 +240,7 @@ def plan_reach(
     # Ties go to the deeper backward search, whose cost is bounded by m.
     chosen = min(eligible, key=lambda o: (o.estimated_entries, -(o.backward_hops or 0)))
     return QueryPlan(
+        query=query,
         max_hops=max_hops,
         direction=direction,
         engine=engine,

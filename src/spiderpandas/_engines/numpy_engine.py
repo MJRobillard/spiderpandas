@@ -14,6 +14,7 @@ from spiderpandas._engines.base import (
     UNREACHED,
     BoolArray,
     CandidateResult,
+    CountResult,
     DistanceArray,
     Engine,
     IndexArray,
@@ -152,4 +153,101 @@ def per_candidate_bfs(
     return CandidateResult(distance=distance, edges_scanned=edges_scanned)
 
 
-ENGINE = Engine("numpy", multi_source_bfs, per_candidate_bfs)
+def _ball_layers(
+    indptr: IndexArray, indices: IndexArray, start: int, max_hops: int
+) -> tuple[list[npt.NDArray[np.integer]], int]:
+    """Layers 0..max_hops of one breadth-first search, and the entries it read."""
+    seen: npt.NDArray[np.integer] = np.array([start])
+    layers = [seen]
+    scanned = 0
+    for _ in range(max_hops):
+        reached = neighbors(indptr, indices, layers[-1])
+        scanned += len(reached)
+        fresh = np.setdiff1d(np.unique(reached), seen, assume_unique=True)
+        if not len(fresh):
+            break
+        layers.append(fresh)
+        seen = np.union1d(seen, fresh)
+    return layers, scanned
+
+
+def count_from_anchors(
+    indptr: IndexArray,
+    indices: IndexArray,
+    anchors: IndexArray,
+    limits: IndexArray,
+    n_nodes: int,
+) -> CountResult:
+    """Count, for every node, the anchors within each hop limit.
+
+    One search per anchor over the backward adjacency, so the cost grows with
+    the number of anchors, not the number of nodes.
+
+    Parameters
+    ----------
+    indptr, indices : numpy.ndarray
+        Backward CSR structure: row ``v`` lists the nodes one hop *before*
+        ``v`` on a path toward the anchors.
+    anchors : numpy.ndarray of int
+        Anchor positions.
+    limits : numpy.ndarray of int
+        Hop limits, sorted ascending.
+    n_nodes : int
+        Number of nodes.
+
+    Returns
+    -------
+    CountResult
+        One row per node.
+    """
+    counts = np.zeros((n_nodes, len(limits)), dtype=np.int64)
+    scanned = 0
+    for s in np.asarray(anchors):
+        layers, read = _ball_layers(indptr, indices, int(s), int(limits[-1]))
+        scanned += read
+        for depth, layer in enumerate(layers):
+            counts[np.ix_(layer, np.flatnonzero(limits >= depth))] += 1
+    return CountResult(counts=counts, edges_scanned=scanned)
+
+
+def count_from_candidates(
+    indptr: IndexArray,
+    indices: IndexArray,
+    is_anchor: BoolArray,
+    candidates: IndexArray,
+    limits: IndexArray,
+) -> CountResult:
+    """Count the anchors within each hop limit of each candidate.
+
+    One search per candidate over the forward adjacency.
+
+    Parameters
+    ----------
+    indptr, indices : numpy.ndarray
+        Forward CSR structure: row ``v`` lists the nodes one hop from ``v``.
+    is_anchor : numpy.ndarray of bool
+        Positional mask of the anchors.
+    candidates : numpy.ndarray of int
+        Positions to count for.
+    limits : numpy.ndarray of int
+        Hop limits, sorted ascending.
+
+    Returns
+    -------
+    CountResult
+        One row per candidate.
+    """
+    counts = np.zeros((len(candidates), len(limits)), dtype=np.int64)
+    scanned = 0
+    for row, v in enumerate(np.asarray(candidates)):
+        layers, read = _ball_layers(indptr, indices, int(v), int(limits[-1]))
+        scanned += read
+        per_layer = np.array([is_anchor[layer].sum() for layer in layers])
+        depths = np.arange(len(layers))
+        counts[row] = [per_layer[depths <= limit].sum() for limit in limits]
+    return CountResult(counts=counts, edges_scanned=scanned)
+
+
+ENGINE = Engine(
+    "numpy", multi_source_bfs, per_candidate_bfs, count_from_anchors, count_from_candidates
+)

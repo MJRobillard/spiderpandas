@@ -164,3 +164,42 @@ class TestOptions:
     def test_odd_arguments(self):
         with pytest.raises(ValueError, match="alternating"), spd.option_context("compute.engine"):
             pass
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize(
+    ("forward", "backward", "direction"),
+    [("out_csr", "in_csr", "out"), ("in_csr", "out_csr", "in")],
+)
+@given(case=graph_cases(), limits=st.lists(hops, min_size=1, max_size=3, unique=True))
+def test_count_kernels_match_oracle(engine, forward, backward, direction, case, limits):
+    g = build(case)
+    kernels = get_engine(engine)
+    mask = np.array(case.mask, dtype=bool)
+    ordered = np.array(sorted(limits), dtype=np.int64)
+    back, fwd = getattr(g, backward), getattr(g, forward)
+    from_anchors = kernels.count_from_anchors(
+        back.indptr, back.indices, np.flatnonzero(mask), ordered, case.n
+    )
+    from_candidates = kernels.count_from_candidates(
+        fwd.indptr, fwd.indices, mask, np.arange(case.n, dtype=np.int64), ordered
+    )
+    for j, k in enumerate(ordered):
+        expected = oracle.count_distinct_within(case.n, case.edges, case.mask, int(k), direction)
+        assert from_anchors.counts[:, j].tolist() == expected
+        assert from_candidates.counts[:, j].tolist() == expected
+
+
+@needs_numba
+@given(case=graph_cases(), limits=st.lists(hops, min_size=1, max_size=3, unique=True))
+def test_count_engines_read_the_same_entries(case, limits):
+    g = build(case)
+    mask = np.array(case.mask, dtype=bool)
+    ordered = np.array(sorted(limits), dtype=np.int64)
+    results = [
+        get_engine(name).count_from_anchors(
+            g.in_csr.indptr, g.in_csr.indices, np.flatnonzero(mask), ordered, case.n
+        )
+        for name in ("numpy", "numba")
+    ]
+    assert results[0].edges_scanned == results[1].edges_scanned

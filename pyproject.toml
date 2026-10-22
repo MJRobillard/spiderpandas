@@ -71,6 +71,8 @@ exclude = ["PLAN.md", ".github"]
 testpaths = ["src", "tests"]
 addopts = "-q --doctest-modules"
 doctest_optionflags = ["NORMALIZE_WHITESPACE"]
+# Warnings raised from spiderpandas' own code are bugs; third-party ones are not.
+filterwarnings = ["error::Warning:spiderpandas.*"]
 
 [tool.coverage.run]
 source = ["spiderpandas"]

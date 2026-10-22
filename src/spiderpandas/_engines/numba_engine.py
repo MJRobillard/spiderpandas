@@ -14,6 +14,7 @@ from numba import njit
 from spiderpandas._engines.base import (
     BoolArray,
     CandidateResult,
+    CountResult,
     DistanceArray,
     Engine,
     IndexArray,
@@ -98,6 +99,87 @@ def _per_candidate(indptr, indices, target, candidates, total, depth, reach_only
     return distance, scanned
 
 
+@njit(cache=True)
+def _count_from_anchors(indptr, indices, anchors, limits, n):  # type: ignore[no-untyped-def]
+    n_limits = limits.shape[0]
+    deepest = limits[n_limits - 1]
+    counts = np.zeros((n, n_limits), dtype=np.int64)
+    stamp = np.zeros(n, dtype=np.int64)
+    queue = np.empty(n, dtype=np.int64)
+    scanned = 0
+    for c in range(anchors.shape[0]):
+        s = anchors[c]
+        search = c + 1
+        stamp[s] = search
+        queue[0] = s
+        head = 0
+        tail = 1
+        layer = 0
+        for j in range(n_limits):
+            counts[s, j] += 1
+        while head < tail and layer < deepest:
+            layer += 1
+            first = 0  # limits[first:] are the limits this layer is within
+            while limits[first] < layer:
+                first += 1
+            end = tail
+            while head < end:
+                u = queue[head]
+                head += 1
+                for e in range(indptr[u], indptr[u + 1]):
+                    w = indices[e]
+                    scanned += 1
+                    if stamp[w] != search:
+                        stamp[w] = search
+                        for j in range(first, n_limits):
+                            counts[w, j] += 1
+                        queue[tail] = w
+                        tail += 1
+    return counts, scanned
+
+
+@njit(cache=True)
+def _count_from_candidates(indptr, indices, is_anchor, candidates, limits):  # type: ignore[no-untyped-def]
+    n = is_anchor.shape[0]
+    n_limits = limits.shape[0]
+    deepest = limits[n_limits - 1]
+    counts = np.zeros((candidates.shape[0], n_limits), dtype=np.int64)
+    stamp = np.zeros(n, dtype=np.int64)
+    queue = np.empty(n, dtype=np.int64)
+    scanned = 0
+    for c in range(candidates.shape[0]):
+        v = candidates[c]
+        search = c + 1
+        stamp[v] = search
+        queue[0] = v
+        head = 0
+        tail = 1
+        layer = 0
+        if is_anchor[v]:
+            for j in range(n_limits):
+                counts[c, j] += 1
+        while head < tail and layer < deepest:
+            layer += 1
+            first = 0
+            while limits[first] < layer:
+                first += 1
+            end = tail
+            while head < end:
+                u = queue[head]
+                head += 1
+                for e in range(indptr[u], indptr[u + 1]):
+                    w = indices[e]
+                    scanned += 1
+                    if stamp[w] != search:
+                        stamp[w] = search
+                        if is_anchor[w]:
+                            for j in range(first, n_limits):
+                                counts[c, j] += 1
+                        queue[tail] = w
+                        tail += 1
+    return counts, scanned
+
+
 def _limit(max_hops: int | None, n: int) -> int:
     return n if max_hops is None else max_hops
 
@@ -147,4 +229,42 @@ def per_candidate_bfs(
     return CandidateResult(distance=distance, edges_scanned=int(scanned))
 
 
-ENGINE = Engine("numba", multi_source_bfs, per_candidate_bfs)
+def count_from_anchors(
+    indptr: IndexArray,
+    indices: IndexArray,
+    anchors: IndexArray,
+    limits: IndexArray,
+    n_nodes: int,
+) -> CountResult:
+    """Compiled counterpart of :func:`numpy_engine.count_from_anchors`."""
+    counts, scanned = _count_from_anchors(
+        indptr,
+        indices,
+        np.ascontiguousarray(anchors, dtype=np.int64),
+        np.ascontiguousarray(limits, dtype=np.int64),
+        n_nodes,
+    )
+    return CountResult(counts=counts, edges_scanned=int(scanned))
+
+
+def count_from_candidates(
+    indptr: IndexArray,
+    indices: IndexArray,
+    is_anchor: BoolArray,
+    candidates: IndexArray,
+    limits: IndexArray,
+) -> CountResult:
+    """Compiled counterpart of :func:`numpy_engine.count_from_candidates`."""
+    counts, scanned = _count_from_candidates(
+        indptr,
+        indices,
+        np.ascontiguousarray(is_anchor),
+        np.ascontiguousarray(candidates, dtype=np.int64),
+        np.ascontiguousarray(limits, dtype=np.int64),
+    )
+    return CountResult(counts=counts, edges_scanned=int(scanned))
+
+
+ENGINE = Engine(
+    "numba", multi_source_bfs, per_candidate_bfs, count_from_anchors, count_from_candidates
+)

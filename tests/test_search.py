@@ -301,3 +301,84 @@ class TestPlans:
 
     def test_both_direction_branching_factor(self, family):
         assert family.explain("in_trouble", 2, direction="both").branching_factor > 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("strategy", ["auto", "anchors", "candidates"])
+@given(case=graph_cases(), k=hops, direction=directions, data=st.data())
+def test_count_within_matches_oracle(engine, strategy, case, k, direction, data):
+    g = graph_from_case(case)
+    chosen = data.draw(st.lists(st.booleans(), min_size=case.n, max_size=case.n))
+    observed = g.count_within(
+        "is_anchor",
+        k,
+        candidates=np.array(chosen),
+        direction=direction,
+        strategy=strategy,
+        engine=engine,
+    )
+    expected = oracle.count_distinct_within(case.n, case.edges, case.mask, k, direction)
+    assert observed.tolist() == [expected[v] for v in range(case.n) if chosen[v]]
+    assert observed.attrs["plan"].query == "count_within"
+
+
+@given(case=graph_cases(max_nodes=10, max_edges=20), k=st.integers(0, 3), direction=directions)
+def test_count_walks_matches_oracle(case, k, direction):
+    g = graph_from_case(case)
+    observed = g.count_walks("is_anchor", k, direction=direction)
+    assert observed.dtype == np.int64
+    assert observed.tolist() == oracle.count_walks(case.n, case.edges, case.mask, k, direction)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@given(case=graph_cases(), ks=st.sets(hops, min_size=1, max_size=3), direction=directions)
+def test_feature_counts_match_oracle(engine, case, ks, direction):
+    g = graph_from_case(case)
+    frame = g.features({"a": "is_anchor"}, ks=ks, counts=True, direction=direction, engine=engine)
+    for k in ks:
+        expected = oracle.count_distinct_within(case.n, case.edges, case.mask, k, direction)
+        assert frame[f"a_count_{k}"].tolist() == expected
+
+
+class TestCounts:
+    def test_count_series_shape(self, family):
+        result = family.count_within("in_trouble", 2, candidates="index != 'Jamie'")
+        assert result.name == "count_within_2"
+        assert "Jamie" not in result.index
+        assert result.dtype == np.int64
+
+    def test_counts_reject_bidirectional(self, family):
+        with pytest.raises(ValueError, match="applies to has_within"):
+            family.count_within("in_trouble", 3, strategy="bidirectional")
+
+    def test_count_plan_options(self, family):
+        costs = family.explain("in_trouble", 2, query="count_within").costs()
+        assert costs["strategy"].tolist() == ["candidates", "anchors"]
+        assert "count_within(k=2)" in str(family.explain("in_trouble", 2, query="count_within"))
+
+    def test_count_needs_k_in_explain(self, family):
+        with pytest.raises(ValueError, match="count_within needs a hop limit"):
+            family.explain("in_trouble", query="count_within")
+
+    def test_walks_are_named_and_restricted(self, family):
+        result = family.count_walks("in_trouble", 1, candidates="index == 'Hal'")
+        assert result.name == "walks_1"
+        assert result.index.tolist() == ["Hal"]
+
+    def test_walks_reject_bad_direction(self, family):
+        with pytest.raises(ValueError, match="direction"):
+            family.count_walks("in_trouble", 1, direction="sideways")
+
+    def test_walks_reject_negative_k(self, family):
+        with pytest.raises(ValueError, match="k must be"):
+            family.count_walks("in_trouble", -1)
+
+    def test_feature_columns_with_counts(self, family):
+        frame = family.features({"t": "in_trouble"}, ks=[1, 2], counts=True)
+        assert list(frame.columns) == [
+            "t_distance",
+            "t_within_1",
+            "t_within_2",
+            "t_count_1",
+            "t_count_2",
+        ]

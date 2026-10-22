@@ -55,10 +55,31 @@ class CandidateResult:
     edges_scanned: int
 
 
+@dataclass(frozen=True)
+class CountResult:
+    """Counts of anchors within each of several hop limits.
+
+    Attributes
+    ----------
+    counts : numpy.ndarray of int64, shape (rows, len(limits))
+        ``counts[r, j]`` is the number of distinct anchors within
+        ``limits[j]`` hops of row ``r``.
+    edges_scanned : int
+        Adjacency entries read across all searches.
+    """
+
+    counts: npt.NDArray[np.int64]
+    edges_scanned: int
+
+
 MultiSourceKernel = Callable[[IndexArray, IndexArray, BoolArray, "int | None"], SearchResult]
 PerCandidateKernel = Callable[
     [IndexArray, IndexArray, DistanceArray, IndexArray, "int | None", "int | None", bool],
     CandidateResult,
+]
+SourceCountKernel = Callable[[IndexArray, IndexArray, IndexArray, IndexArray, int], CountResult]
+CandidateCountKernel = Callable[
+    [IndexArray, IndexArray, BoolArray, IndexArray, IndexArray], CountResult
 ]
 
 
@@ -78,8 +99,18 @@ class Engine:
         reach_only) -> CandidateResult``. One search per candidate toward
         nodes with known distances to the anchors, each stopping once it
         cannot improve, or at the first labeled node when `reach_only`.
+    count_from_anchors : callable
+        ``(indptr, indices, anchors, limits, n_nodes) -> CountResult``. One
+        search per anchor over the backward adjacency; row ``v`` of the result
+        counts the anchors whose search reached ``v``.
+    count_from_candidates : callable
+        ``(indptr, indices, is_anchor, candidates, limits) -> CountResult``.
+        One search per candidate over the forward adjacency, counting the
+        anchors it reaches.
     """
 
     name: str
     multi_source_bfs: MultiSourceKernel
     per_candidate_bfs: PerCandidateKernel
+    count_from_anchors: SourceCountKernel
+    count_from_candidates: CandidateCountKernel

@@ -11,6 +11,7 @@ import importlib.util
 from spiderpandas._engines.base import (
     UNREACHED,
     CandidateResult,
+    CountResult,
     Engine,
     SearchResult,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "ENGINE_NAMES",
     "UNREACHED",
     "CandidateResult",
+    "CountResult",
     "Engine",
     "SearchResult",
     "available_engines",

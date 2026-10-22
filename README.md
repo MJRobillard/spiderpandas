@@ -84,6 +84,11 @@ g.distance_to("in_trouble", direction="in")  # <NA> where no anchor reaches
 g.has_within("in_trouble", 2, direction="in")  # is an anchor within 2 hops?
 g.features({"trouble": "in_trouble"}, ks=[1, 2, 3], direction="in")  # model-ready columns
 
+# Exposure: how many distinct anchors are within 2 hops, and walks of exactly 2 hops.
+g.count_within("in_trouble", 2, direction="in")
+g.count_walks("in_trouble", 2, direction="in")
+g.features({"trouble": "in_trouble"}, ks=[1, 2], counts=True, direction="in")
+
 # Ask about some nodes only; the planner picks how to search.
 g.has_within("in_trouble", 2, candidates="index == 'Jamie'", direction="in")
 print(g.explain("in_trouble", 2, candidates="index == 'Jamie'", direction="in"))
@@ -129,7 +134,7 @@ configurations. See [`docs/theory.md`](docs/theory.md),
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
 - [x] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
 - [x] Candidate queries with a cost-based bidirectional planner and `explain()`
-- [ ] Distinct and walk counts
+- [x] Distinct and walk counts: `count_within`, `count_walks`, feature counts
 - [ ] Benchmarks against NetworkX, networkit and rustworkx; first PyPI release
 - [ ] v0.2: Amazon Neptune / Gremlin backend, GraphBLAS backend
 

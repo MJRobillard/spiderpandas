@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Counting queries. `Graph.count_within` returns the number of distinct
+  anchors within `k` hops of each node (exposure), choosing between one
+  search per anchor and one per candidate; `Graph.count_walks` returns
+  walks of exactly `k` edges ending at an anchor, as `k` sparse
+  matrix-vector products; `features(..., counts=True)` adds
+  `{prefix}_count_{k}` columns. Counting every node's exposure to 10,000
+  anchors within 3 hops on a 10M-edge graph takes 0.47 s
+  (`benchmarks/bench_counts.py`).
+
 - Cost-based query planner. `distance_to` and `has_within` accept
   `candidates=` (any node selection) and `strategy=` (`"auto"`, `"anchors"`,
   `"candidates"`, `"bidirectional"`). The planner treats every strategy as a
@@ -63,3 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Load benchmark (`benchmarks/bench_load.py`): 10M edges over 1M nodes build
   in 1.5 s with statistics in 0.06 s (peak RSS 811 MB, of which 388 MB is the
   input frames), measured on a laptop under WSL2 with Python 3.13.
+
+### Fixed
+
+- The minimum-dependency CI job now tests the declared minimum versions;
+  `uv run` had been restoring the newest locked versions.

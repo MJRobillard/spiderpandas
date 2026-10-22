@@ -13,7 +13,7 @@ import scipy.sparse as sp
 
 from spiderpandas._config import get_option
 from spiderpandas._engines import UNREACHED, SearchResult, get_engine
-from spiderpandas._planner import QueryPlan, plan_reach
+from spiderpandas._planner import QueryPlan, plan_query
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
@@ -442,7 +442,7 @@ class Graph:
             direction=direction,
             strategy=strategy,
             engine=engine,
-            exact=True,
+            query="distance_to",
         )
         values = pd.arrays.IntegerArray(distance, distance == UNREACHED)
         result = pd.Series(values, index=index, name="distance")
@@ -519,11 +519,136 @@ class Graph:
             direction=direction,
             strategy=strategy,
             engine=engine,
-            exact=False,
+            query="has_within",
         )
         result = pd.Series(distance != UNREACHED, index=index, name=f"within_{k}")
         result.attrs["plan"] = plan
         return result
+
+    def count_within(
+        self,
+        anchors: Selection,
+        k: int,
+        *,
+        candidates: Selection | None = None,
+        direction: SearchDirection = "out",
+        strategy: str = "auto",
+        engine: str | None = None,
+    ) -> pd.Series:
+        """Return how many distinct anchors lie within `k` hops of each node.
+
+        In fraud and epidemiology terms, this is a node's *exposure*: how many
+        flagged accounts, or known cases, are close to it. Unlike reach,
+        counting cannot stop at the first anchor, so the planner chooses
+        between one search per anchor, whose cost grows with the number of
+        anchors, and one search per candidate; see :meth:`explain`.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, boolean Series or boolean array-like
+            The nodes to count; see :meth:`members`. An anchor counts itself.
+        k : int
+            Largest number of hops allowed.
+        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+            Only answer for these nodes; see :meth:`members`. The result is
+            indexed by their ids. ``None`` answers for every node.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count; see :meth:`distance_to`.
+        strategy : {"auto", "anchors", "candidates"}, default "auto"
+            How to search. ``"auto"`` lets the planner pick the cheaper.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the searches. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
+
+        Returns
+        -------
+        Series
+            Counts indexed by node id, named ``"count_within_{k}"``, with the
+            plan used in ``attrs["plan"]``.
+
+        See Also
+        --------
+        count_walks : Walks, rather than distinct anchors, of exactly ``k`` hops.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Hal", "Hal", "Malcolm", "Reese"],
+        ...                       "dst": ["Malcolm", "Reese", "Dewey", "Dewey"]})
+        >>> nodes = pd.DataFrame({"id": ["Hal", "Malcolm", "Reese", "Dewey"],
+        ...                       "in_trouble": [False, True, True, True]})
+        >>> g = spd.Graph.from_pandas(edges, nodes)
+        >>> g.count_within("in_trouble", 2)
+        id
+        Hal        3
+        Malcolm    2
+        Reese      2
+        Dewey      1
+        Name: count_within_2, dtype: int64
+        """
+        _check_hops(k, "k")
+        counts, index, plan = self._count(
+            anchors, [k], candidates, direction=direction, strategy=strategy, engine=engine
+        )
+        result = pd.Series(counts[:, 0], index=index, name=f"count_within_{k}")
+        result.attrs["plan"] = plan
+        return result
+
+    def count_walks(
+        self,
+        anchors: Selection,
+        k: int,
+        *,
+        candidates: Selection | None = None,
+        direction: SearchDirection = "out",
+    ) -> pd.Series:
+        """Return the number of walks of exactly `k` edges ending at an anchor.
+
+        Walks may revisit nodes, and parallel edges count separately, so this
+        weights an anchor by how many ways there are to reach it. The counts
+        are ``A**k @ anchors`` for the adjacency matrix ``A``, computed with
+        `k` sparse matrix-vector products over every node at once.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, boolean Series or boolean array-like
+            The nodes walks must end at; see :meth:`members`.
+        k : int
+            Exact walk length. ``k = 0`` marks the anchors themselves.
+        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+            Only answer for these nodes; see :meth:`members`. The result is
+            indexed by their ids. ``None`` answers for every node.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count; see :meth:`distance_to`.
+
+        Returns
+        -------
+        Series
+            ``int64`` counts indexed by node id, named ``"walks_{k}"``.
+
+        Notes
+        -----
+        Walk counts grow roughly like the branching factor to the power `k`;
+        on dense graphs with large `k` they can exceed the ``int64`` range.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Hal", "Hal", "Malcolm", "Reese"],
+        ...                       "dst": ["Malcolm", "Reese", "Dewey", "Dewey"]})
+        >>> g = spd.Graph.from_pandas(edges)
+        >>> g.count_walks(g.ids == "Dewey", 2).tolist()
+        [2, 0, 0, 0]
+        """
+        _check_hops(k, "k")
+        matrix = self._walk_matrix(direction)
+        walks = self._mask(anchors).astype(np.int64)
+        for _ in range(k):
+            walks = matrix @ walks
+        positions = self._candidate_positions(candidates)
+        return pd.Series(walks[positions], index=self.ids[positions], name=f"walks_{k}")
 
     def explain(
         self,
@@ -536,7 +661,7 @@ class Graph:
         strategy: str = "auto",
         engine: str | None = None,
     ) -> QueryPlan:
-        """Return the plan for a reach or distance query, without running it.
+        """Return the plan for a reach, distance or count query, without running it.
 
         The planner estimates how many adjacency entries each way of
         answering would read, from statistics kept at load time and the
@@ -547,11 +672,11 @@ class Graph:
         anchors : str, ClassSpec, boolean Series or boolean array-like
             The nodes to search for; see :meth:`members`.
         k : int, optional
-            Hop limit: `k` of :meth:`has_within` or `max_hops` of
-            :meth:`distance_to`. ``None`` means unlimited.
-        query : {"has_within", "distance_to"}, optional
+            Hop limit: `k` of :meth:`has_within` and :meth:`count_within`, or
+            `max_hops` of :meth:`distance_to`. ``None`` means unlimited.
+        query : {"has_within", "distance_to", "count_within"}, optional
             Query to plan. Defaults to ``"has_within"`` when `k` is given and
-            ``"distance_to"`` otherwise. Exact distances rule out
+            ``"distance_to"`` otherwise. Exact distances and counts rule out
             bidirectional search, which only settles reach.
         candidates : str, ClassSpec, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
@@ -597,14 +722,9 @@ class Graph:
             _check_hops(k, "k")
         if query is None:
             query = "has_within" if k is not None else "distance_to"
-        if query not in ("has_within", "distance_to"):
-            raise ValueError(f"query must be 'has_within' or 'distance_to', got {query!r}")
-        if query == "has_within" and k is None:
-            raise ValueError("has_within needs a hop limit k")
         anchor_mask = self._mask(anchors)
         positions = self._candidate_positions(candidates)
-        exact = query == "distance_to"
-        return self._plan(anchor_mask, positions, k, direction, strategy, engine, exact)
+        return self._plan(anchor_mask, positions, k, direction, strategy, engine, query)
 
     def _candidate_positions(self, candidates: Selection | None) -> npt.NDArray[np.int64]:
         if candidates is None:
@@ -619,12 +739,15 @@ class Graph:
         direction: SearchDirection,
         strategy: str,
         engine: str | None,
-        exact: bool,
+        query: str,
     ) -> QueryPlan:
+        if query == "has_within" and max_hops is None:
+            raise ValueError("has_within needs a hop limit k")
         backward, forward = self._adjacencies(direction)
         back_degree = np.diff(backward.indptr)
         fwd_degree = np.diff(forward.indptr)
-        return plan_reach(
+        return plan_query(
+            query=query,
             max_hops=max_hops,
             direction=direction,
             engine=get_engine(engine or get_option("compute.engine")).name,
@@ -636,7 +759,6 @@ class Graph:
             candidate_volume=int(fwd_degree[positions].sum()),
             branching_factor=self._branching_factor(direction),
             strategy=strategy,
-            exact=exact,
         )
 
     def _reach(
@@ -648,11 +770,11 @@ class Graph:
         direction: SearchDirection,
         strategy: str,
         engine: str | None,
-        exact: bool,
+        query: str,
     ) -> tuple[npt.NDArray[np.int64], pd.Index, QueryPlan]:
         anchor_mask = self._mask(anchors)
         positions = self._candidate_positions(candidates)
-        plan = self._plan(anchor_mask, positions, max_hops, direction, strategy, engine, exact)
+        plan = self._plan(anchor_mask, positions, max_hops, direction, strategy, engine, query)
         kernels = get_engine(plan.engine)
         backward, forward = self._adjacencies(direction)
         option = plan.chosen
@@ -669,22 +791,56 @@ class Graph:
                 positions,
                 max_hops,
                 option.forward_hops,
-                not exact,
+                query == "has_within",
             ).distance
         return distance, self.ids[positions], plan
+
+    def _count(
+        self,
+        anchors: Selection,
+        limits: list[int],
+        candidates: Selection | None,
+        *,
+        direction: SearchDirection,
+        strategy: str,
+        engine: str | None,
+    ) -> tuple[npt.NDArray[np.int64], pd.Index, QueryPlan]:
+        """Distinct anchors within each of several hop limits, one column per limit."""
+        anchor_mask = self._mask(anchors)
+        positions = self._candidate_positions(candidates)
+        hop_limits = np.array(sorted(limits), dtype=np.int64)
+        plan = self._plan(
+            anchor_mask, positions, int(hop_limits[-1]), direction, strategy, engine, "count_within"
+        )
+        kernels = get_engine(plan.engine)
+        backward, forward = self._adjacencies(direction)
+        if plan.strategy == "anchors":
+            counts = kernels.count_from_anchors(
+                backward.indptr,
+                backward.indices,
+                np.flatnonzero(anchor_mask),
+                hop_limits,
+                self.n_nodes,
+            ).counts[positions]
+        else:
+            counts = kernels.count_from_candidates(
+                forward.indptr, forward.indices, anchor_mask, positions, hop_limits
+            ).counts
+        return counts, self.ids[positions], plan
 
     def features(
         self,
         anchors: Mapping[str, Selection],
         ks: Iterable[int] = (1, 2, 3),
         *,
+        counts: bool = False,
         direction: SearchDirection = "out",
         engine: str | None = None,
     ) -> pd.DataFrame:
         """Build hop-proximity feature columns for one or more anchor sets.
 
         Each anchor set costs one search, however many values of `k` are
-        requested.
+        requested, plus one counting pass when `counts` is set.
 
         Parameters
         ----------
@@ -692,8 +848,11 @@ class Graph:
             Feature prefix to anchor set, for example
             ``{"fraud": "is_fraud", "dead": spd.cls(status="dead")}``.
         ks : iterable of int, default (1, 2, 3)
-            Hop limits for the ``within`` columns. Distances are searched up
-            to ``max(ks)`` hops.
+            Hop limits for the ``within`` and ``count`` columns. Distances are
+            searched up to ``max(ks)`` hops.
+        counts : bool, default False
+            Also add ``{prefix}_count_{k}`` columns: distinct anchors within
+            ``k`` hops, as in :meth:`count_within`.
         direction : {"out", "in", "both"}, default "out"
             Which paths count; see :meth:`distance_to`.
         engine : {"auto", "numpy", "numba"}, optional
@@ -704,8 +863,8 @@ class Graph:
         -------
         DataFrame
             Indexed by node id, with ``{prefix}_distance`` (nullable
-            ``Int64``) and ``{prefix}_within_{k}`` (bool) columns per anchor
-            set.
+            ``Int64``), ``{prefix}_within_{k}`` (bool) and, with `counts`,
+            ``{prefix}_count_{k}`` (int64) columns per anchor set.
 
         Notes
         -----
@@ -745,6 +904,17 @@ class Graph:
             columns[f"{prefix}_distance"] = pd.arrays.IntegerArray(result.distance, ~reached)
             for k in hop_limits:
                 columns[f"{prefix}_within_{k}"] = reached & (result.distance <= k)
+            if counts:
+                tally, _, _ = self._count(
+                    selection,
+                    hop_limits,
+                    None,
+                    direction=direction,
+                    strategy="auto",
+                    engine=engine,
+                )
+                for j, k in enumerate(hop_limits):
+                    columns[f"{prefix}_count_{k}"] = tally[:, j]
         return pd.DataFrame(columns, index=self.ids)
 
     def _search(
@@ -787,6 +957,25 @@ class Graph:
         if direction == "both":
             return self._undirected_csr
         raise ValueError(f"direction must be 'out', 'in' or 'both', got {direction!r}")
+
+    def _walk_matrix(self, direction: SearchDirection) -> sp.csr_array:
+        """Adjacency with edge multiplicities: row v counts the edges leaving v."""
+        if direction == "out":
+            return self.out_csr
+        if direction == "in":
+            return self.in_csr
+        if direction == "both":
+            return self._undirected_walk_csr
+        raise ValueError(f"direction must be 'out', 'in' or 'both', got {direction!r}")
+
+    @cached_property
+    def _undirected_walk_csr(self) -> sp.csr_array:
+        # A self-loop is one undirected edge, not one in each direction.
+        diagonal = np.arange(self.n_nodes)
+        loops = sp.csr_array(
+            (self.out_csr.diagonal(), (diagonal, diagonal)), shape=self.out_csr.shape
+        )
+        return (self.out_csr + self.in_csr - loops).tocsr()
 
     @cached_property
     def _undirected_csr(self) -> sp.csr_array:
