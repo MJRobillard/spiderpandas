@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterable, Mapping
+import dataclasses
+import math
+from collections.abc import Hashable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from functools import cached_property
 from typing import Any, Literal
 
@@ -11,9 +14,10 @@ import numpy.typing as npt
 import pandas as pd
 import scipy.sparse as sp
 
+from spiderpandas import _sequential
 from spiderpandas._config import get_option
-from spiderpandas._engines import UNREACHED, SearchResult, get_engine
-from spiderpandas._planner import QueryPlan, plan_query
+from spiderpandas._engines import UNREACHED, SearchResult, Workspace, get_engine
+from spiderpandas._planner import AnchorSearch, Option, QueryPlan, Replan, _growth, plan_query
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
@@ -24,6 +28,11 @@ SearchDirection = Literal["out", "in", "both"]
 Selection = ClassSpec | str | pd.Series | npt.ArrayLike
 
 _MAX_REPORTED = 5
+# Share of the chosen plan's estimated cost that the search from the anchors
+# may read before the plan runs; see QueryPlan.anchor_search.
+ANCHOR_SEARCH_BUDGET = 1.0
+# The search direction that runs the same walks from the other end.
+_REVERSED: dict[str, SearchDirection] = {"out": "in", "in": "out", "both": "both"}
 
 
 class Graph:
@@ -206,6 +215,20 @@ class Graph:
     def _in_degree(self) -> npt.NDArray[np.int64]:
         return np.diff(self.in_csr.indptr).astype(np.int64)
 
+    @cached_property
+    def _undirected_degree(self) -> npt.NDArray[np.int64]:
+        return np.diff(self._undirected_csr.indptr).astype(np.int64)
+
+    def _search_degrees(
+        self, direction: SearchDirection
+    ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+        """Degrees in the adjacency searched from the anchors, and from the candidates."""
+        if direction == "out":
+            return self._in_degree, self._out_degree
+        if direction == "in":
+            return self._out_degree, self._in_degree
+        return self._undirected_degree, self._undirected_degree
+
     # ------------------------------------------------------------------
     # Ids
 
@@ -332,6 +355,17 @@ class Graph:
         return pd.Series(values, name=name, dtype=object)
 
     def _mask(self, selection: Selection) -> npt.NDArray[np.bool_]:
+        # Masks are only read, so a boolean array of the right shape is used as is.
+        if isinstance(selection, np.ndarray) and selection.dtype == np.bool_:
+            if selection.shape != (self.n_nodes,):
+                raise ValueError(f"mask must have shape ({self.n_nodes},), got {selection.shape}")
+            return selection
+        if (
+            isinstance(selection, pd.Series)
+            and selection.dtype == np.bool_
+            and selection.index.equals(self.ids)
+        ):
+            return selection.to_numpy()
         if isinstance(selection, ClassSpec):
             return selection.mask(self.nodes)
         if isinstance(selection, str):
@@ -650,6 +684,94 @@ class Graph:
         positions = self._candidate_positions(candidates)
         return pd.Series(walks[positions], index=self.ids[positions], name=f"walks_{k}")
 
+    def path_nodes(
+        self,
+        sources: Selection,
+        targets: Selection,
+        *,
+        max_hops: int | None = None,
+        direction: SearchDirection = "out",
+        engine: str | None = None,
+    ) -> pd.Series:
+        """Return which nodes lie on a walk from a source to a target.
+
+        A node ``v`` is marked when some source reaches it and it reaches some
+        target, within `max_hops` edges in total: ``d(S, v) + d(v, T) <=
+        max_hops``. Two searches answer this for every node, one outward from
+        the sources and one backward from the targets.
+
+        Every path from a source to a target, shortest or not, lies entirely
+        inside the marked nodes, so path computations restricted to them give
+        the same answers as on the whole graph. This makes the result a safe
+        pruning step before, for example,
+        ``networkx.betweenness_centrality_subset``.
+
+        Parameters
+        ----------
+        sources, targets : str, ClassSpec, boolean Series or boolean array-like
+            Where walks start and end; see :meth:`members`.
+        max_hops : int, optional
+            Largest walk length allowed. ``None`` allows any length.
+        direction : {"out", "in", "both"}, default "out"
+            Which edges a walk follows. ``"out"`` follows edges forward from
+            the sources to the targets, ``"in"`` follows them backward, and
+            ``"both"`` ignores direction.
+        engine : {"auto", "numpy", "numba"}, optional
+            Engine that runs the searches. Defaults to the ``compute.engine``
+            option; see :func:`spiderpandas.get_option`.
+
+        Returns
+        -------
+        Series
+            Booleans indexed by node id, named ``"on_path"``.
+
+        Notes
+        -----
+        The marked nodes are a superset of the nodes on shortest source-target
+        paths: a node on a longer detour between a source and a target is
+        marked too. Pruning helps when sources and targets are few or poorly
+        connected. In a graph whose sources and targets share one large
+        strongly connected component, nearly every node is marked.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm", "Dewey", "Hal"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey", "Jamie", "Malcolm"]})
+        >>> g = spd.Graph.from_pandas(edges)
+        >>> g.path_nodes(g.ids == "Francis", g.ids == "Dewey")
+        id
+        Francis     True
+        Reese       True
+        Malcolm     True
+        Dewey       True
+        Hal        False
+        Jamie      False
+        Name: on_path, dtype: bool
+
+        Within 2 hops, only Hal's route to Dewey is short enough:
+
+        >>> on_path = g.path_nodes(g.ids.isin(["Francis", "Hal"]), g.ids == "Dewey", max_hops=2)
+        >>> on_path[on_path].index.tolist()
+        ['Malcolm', 'Dewey', 'Hal']
+        """
+        if max_hops is not None:
+            _check_hops(max_hops, "max_hops")
+        if direction not in _REVERSED:
+            raise ValueError(f"direction must be 'out', 'in' or 'both', got {direction!r}")
+        # Distance from the sources runs against the walk direction's search.
+        from_sources = self._search(
+            sources, max_hops=max_hops, direction=_REVERSED[direction], engine=engine
+        ).distance
+        to_targets = self._search(
+            targets, max_hops=max_hops, direction=direction, engine=engine
+        ).distance
+        on_path = (from_sources != UNREACHED) & (to_targets != UNREACHED)
+        if max_hops is not None:
+            on_path &= from_sources + to_targets <= max_hops
+        return pd.Series(on_path, index=self.ids, name="on_path")
+
     def explain(
         self,
         anchors: Selection,
@@ -724,7 +846,12 @@ class Graph:
             query = "has_within" if k is not None else "distance_to"
         anchor_mask = self._mask(anchors)
         positions = self._candidate_positions(candidates)
-        return self._plan(anchor_mask, positions, k, direction, strategy, engine, query)
+        if query == "count_within":
+            return self._plan(anchor_mask, positions, k, direction, strategy, engine, query)
+        live, inputs = self._reach_inputs(np.flatnonzero(anchor_mask), positions, direction)
+        return self._plan(
+            anchor_mask, positions[live], k, direction, strategy, engine, query, inputs
+        )
 
     def _candidate_positions(self, candidates: Selection | None) -> npt.NDArray[np.int64]:
         if candidates is None:
@@ -740,26 +867,90 @@ class Graph:
         strategy: str,
         engine: str | None,
         query: str,
+        inputs: dict[str, Any] | None = None,
     ) -> QueryPlan:
         if query == "has_within" and max_hops is None:
             raise ValueError("has_within needs a hop limit k")
-        backward, forward = self._adjacencies(direction)
-        back_degree = np.diff(backward.indptr)
-        fwd_degree = np.diff(forward.indptr)
         return plan_query(
             query=query,
             max_hops=max_hops,
             direction=direction,
             engine=get_engine(engine or get_option("compute.engine")).name,
-            n_nodes=self.n_nodes,
-            n_entries=int(backward.nnz),
-            n_anchors=int(anchor_mask.sum()),
-            anchor_volume=int(back_degree[anchor_mask].sum()),
-            n_candidates=len(positions),
-            candidate_volume=int(fwd_degree[positions].sum()),
-            branching_factor=self._branching_factor(direction),
             strategy=strategy,
+            **(inputs or self._plan_inputs(np.flatnonzero(anchor_mask), positions, direction)),
         )
+
+    def _plan_inputs(
+        self,
+        anchor_positions: npt.NDArray[np.integer],
+        positions: npt.NDArray[np.int64],
+        direction: SearchDirection,
+        anchored: npt.NDArray[np.bool_] | None = None,
+    ) -> dict[str, Any]:
+        """Graph and node-set sizes the cost model needs.
+
+        Every input is computed from the anchors' and candidates' positions,
+        so planning costs time proportional to their number, not to the
+        graph. `anchored` flags the components that hold an anchor; see
+        :meth:`_reach_inputs`.
+        """
+        backward, _ = self._adjacencies(direction)
+        back_degree, fwd_degree = self._search_degrees(direction)
+        if anchored is None:
+            anchored = self._anchored_components(anchor_positions)
+        return {
+            "n_nodes": self.n_nodes,
+            "n_entries": int(backward.nnz),
+            "n_anchors": len(anchor_positions),
+            "anchor_volume": int(back_degree[anchor_positions].sum()),
+            "n_candidates": len(positions),
+            "candidate_volume": int(fwd_degree[positions].sum()),
+            "branching_factor": self._branching_factor(direction),
+            "anchor_region_entries": int(self._component_entries(direction)[anchored].sum()),
+        }
+
+    def _anchored_components(
+        self, anchor_positions: npt.NDArray[np.integer]
+    ) -> npt.NDArray[np.bool_]:
+        """Whether each weakly connected component holds an anchor."""
+        anchored = np.zeros(self._n_components, dtype=bool)
+        anchored[self._components[anchor_positions]] = True
+        return anchored
+
+    def _component_entries(self, direction: SearchDirection) -> npt.NDArray[np.int64]:
+        """Entries of the searched adjacency in each weakly connected component."""
+        # A component's out- and in-adjacency hold the same pairs; only "both" differs.
+        cache = self._component_entry_cache
+        undirected = direction == "both"
+        if undirected not in cache:
+            cache[undirected] = np.bincount(
+                self._components,
+                weights=self._search_degrees(direction)[0],
+                minlength=self._n_components,
+            ).astype(np.int64)
+        return cache[undirected]
+
+    def _reach_inputs(
+        self,
+        anchor_positions: npt.NDArray[np.integer],
+        positions: npt.NDArray[np.int64],
+        direction: SearchDirection,
+    ) -> tuple[npt.NDArray[np.bool_] | slice, dict[str, Any]]:
+        """Which candidates share a component with an anchor, and the planner inputs for them.
+
+        No path leaves a weakly connected component, so candidates in a
+        component without anchors are unreached without a search, and every
+        search, from either side, stays within the anchors' components. When
+        every component holds an anchor, the selection is ``slice(None)``.
+        """
+        anchored = self._anchored_components(anchor_positions)
+        live: npt.NDArray[np.bool_] | slice = (
+            slice(None) if anchored.all() else anchored[self._components[positions]]
+        )
+        searched = positions[live]
+        inputs = self._plan_inputs(anchor_positions, searched, direction, anchored)
+        inputs["n_isolated"] = len(positions) - len(searched)
+        return live, inputs
 
     def _reach(
         self,
@@ -773,27 +964,246 @@ class Graph:
         query: str,
     ) -> tuple[npt.NDArray[np.int64], pd.Index, QueryPlan]:
         anchor_mask = self._mask(anchors)
+        anchor_positions = np.flatnonzero(anchor_mask)
         positions = self._candidate_positions(candidates)
-        plan = self._plan(anchor_mask, positions, max_hops, direction, strategy, engine, query)
+        live, inputs = self._reach_inputs(anchor_positions, positions, direction)
+        searched = positions[live]
+        plan = self._plan(
+            anchor_mask, searched, max_hops, direction, strategy, engine, query, inputs
+        )
+        distance = np.full(len(positions), UNREACHED, dtype=np.int64)
+        if not len(searched):
+            return distance, self.ids[positions], plan
+        with self._workspace() as workspace:
+            if (
+                strategy == "auto"
+                and plan.chosen.forward_hops != 0
+                and len(searched) >= _sequential.MIN_CANDIDATES
+                and get_option("planner.adaptive")
+            ):
+                distance[live], plan = self._reach_adaptive(
+                    plan, anchor_positions, searched, inputs, workspace
+                )
+                return distance, self.ids[positions], plan
+            kernels = get_engine(plan.engine)
+            backward, forward = self._adjacencies(direction)
+            if strategy == "auto" and plan.chosen.forward_hops != 0:
+                labels, plan = self._anchors_first(plan, anchor_positions, workspace)
+            else:
+                labels = kernels.multi_source_bfs(
+                    backward.indptr,
+                    backward.indices,
+                    anchor_positions,
+                    plan.chosen.backward_hops,
+                    workspace,
+                ).distance
+            option = plan.final
+            if option.forward_hops == 0:
+                distance[live] = labels[searched]
+            else:
+                distance[live] = kernels.per_candidate_bfs(
+                    forward.indptr,
+                    forward.indices,
+                    labels,
+                    searched,
+                    max_hops,
+                    option.forward_hops,
+                    query == "has_within",
+                    workspace,
+                ).distance
+        return distance, self.ids[positions], plan
+
+    def _anchors_first(
+        self,
+        plan: QueryPlan,
+        anchor_positions: npt.NDArray[np.integer],
+        workspace: Workspace,
+    ) -> tuple[npt.NDArray[np.int64], QueryPlan]:
+        """Search from the anchors within the chosen plan's estimated cost, then finish.
+
+        Returns labels for the option recorded in ``plan.anchor_search``:
+        exact distances to the hop limit when the search finished, or up to
+        the depth that option searches from the anchors.
+        """
+        kernels = get_engine(plan.engine)
+        backward, _ = self._adjacencies(plan.direction)  # type: ignore[arg-type]
+        budget = math.ceil(ANCHOR_SEARCH_BUDGET * plan.chosen.estimated_entries)
+        found = kernels.multi_source_bfs(
+            backward.indptr,
+            backward.indices,
+            anchor_positions,
+            plan.max_hops,
+            workspace,
+            max_entries=budget,
+        )
+        labels = found.distance
+        if not found.truncated:
+            chosen = next(o for o in plan.options if o.strategy == "anchors")
+        elif found.layers >= _depth(plan.chosen):
+            chosen = _split(plan, found.layers)
+        else:
+            chosen = plan.chosen
+            labels = kernels.multi_source_bfs(
+                backward.indptr, backward.indices, anchor_positions, chosen.backward_hops, workspace
+            ).distance
+        record = AnchorSearch(
+            budget=budget,
+            entries_read=found.edges_scanned,
+            depth=found.layers,
+            finished=not found.truncated,
+            chosen=chosen,
+        )
+        return labels, dataclasses.replace(plan, anchor_search=record)
+
+    @contextmanager
+    def _workspace(self) -> Iterator[Workspace]:
+        """Lend a search workspace from the graph's pool, cleared when returned.
+
+        Each concurrent query takes its own workspace, so none sees another's
+        labels; a pool holds one per query that ever ran at the same time.
+        """
+        pool = self._workspace_pool
+        try:
+            workspace = pool.pop()
+        except IndexError:
+            workspace = Workspace(self.n_nodes)
+        try:
+            yield workspace
+        finally:
+            workspace.reset_labels()
+            pool.append(workspace)
+
+    @cached_property
+    def _workspace_pool(self) -> list[Workspace]:
+        return []
+
+    def _reach_adaptive(
+        self,
+        plan: QueryPlan,
+        anchor_positions: npt.NDArray[np.integer],
+        positions: npt.NDArray[np.int64],
+        inputs: dict[str, Any],
+        workspace: Workspace,
+    ) -> tuple[npt.NDArray[np.int64], QueryPlan]:
+        """Answer the candidates in batches, replanning when they hit too rarely.
+
+        Every split gives exact answers, so switching part-way changes only
+        the cost. A switch is triggered by Wald's sequential test, or once
+        the entries read reach the estimated cost of the cheapest deeper
+        split, which bounds the work at about twice the cheaper of the two.
+        """
+        direction: SearchDirection = plan.direction  # type: ignore[assignment]
         kernels = get_engine(plan.engine)
         backward, forward = self._adjacencies(direction)
-        option = plan.chosen
-        labels = kernels.multi_source_bfs(
-            backward.indptr, backward.indices, anchor_mask, option.backward_hops
-        ).distance
-        if option.forward_hops == 0:
-            distance = labels[positions]
-        else:
-            distance = kernels.per_candidate_bfs(
-                forward.indptr,
-                forward.indices,
-                labels,
-                positions,
-                max_hops,
-                option.forward_hops,
-                query == "has_within",
+        inputs = dict(inputs)
+        fwd_degree = self._search_degrees(direction)[1]
+        kappa = max(plan.branching_factor, 1.0)
+        reach_only = plan.query == "has_within"
+
+        def plan_for(pending: npt.NDArray[np.int64], scale: float) -> QueryPlan:
+            inputs["n_candidates"] = len(pending)
+            inputs["candidate_volume"] = int(fwd_degree[positions[pending]].sum())
+            return plan_query(
+                query=plan.query,
+                max_hops=plan.max_hops,
+                direction=plan.direction,
+                engine=plan.engine,
+                hit_rate_scale=scale,
+                **inputs,
+            )
+
+        rng = np.random.default_rng(0)
+        distance = np.full(len(positions), UNREACHED, dtype=np.int64)
+        answered = np.zeros(len(positions), dtype=bool)
+        pending = np.arange(len(positions), dtype=np.int64)
+        current, option, scale = plan, plan.chosen, 1.0
+        replans: list[Replan] = []
+        while True:
+            labels = kernels.multi_source_bfs(
+                backward.indptr, backward.indices, anchor_positions, option.backward_hops, workspace
             ).distance
-        return distance, self.ids[positions], plan
+            if option.forward_hops == 0:
+                distance[pending] = labels[positions[pending]]
+                break
+            expected = option.hit_rate or 0.0
+            budget = min(
+                (o.estimated_entries for o in current.options if _deeper(o, option)),
+                default=math.inf,
+            )
+            test = _switch_test(expected, option, lambda r, p=pending, s=scale: plan_for(p, s * r))
+            # Entries each candidate's search can read: the conditional test's covariate.
+            reach_per_degree = (
+                inputs["anchor_region_entries"]
+                if option.forward_hops is None
+                else _growth(kappa, option.forward_hops)
+            )
+            groups = (
+                _sequential.batches(pending, rng)
+                if test is not None or budget < math.inf
+                else iter([pending])
+            )
+            hits = entries = 0
+            switched = False
+            for batch in groups:
+                found = kernels.per_candidate_bfs(
+                    forward.indptr,
+                    forward.indices,
+                    labels,
+                    positions[batch],
+                    plan.max_hops,
+                    option.forward_hops,
+                    reach_only,
+                    workspace,
+                )
+                distance[batch] = found.distance
+                answered[batch] = True
+                hit = found.distance != UNREACHED
+                hits += int(np.count_nonzero(hit))
+                entries += found.edges_scanned
+                trigger = None
+                if test is not None:
+                    reach = np.minimum(
+                        fwd_degree[positions[batch]] * reach_per_degree,
+                        inputs["anchor_region_entries"],
+                    )
+                    verdict = test.observe(hit, reach, found.edges_scanned)
+                    if verdict is not None:
+                        test = None
+                    if verdict == "switch":
+                        trigger = "sequential test"
+                if trigger is None and entries >= budget:
+                    trigger, budget = "budget", 2 * budget
+                if trigger is None:
+                    continue
+                remaining = np.flatnonzero(~answered)
+                if not len(remaining):
+                    break
+                # One planned search's worth of prior keeps the rate positive.
+                observed = (hits + 1) / (entries + 1 / expected) if expected else 0.0
+                rescaled = scale * observed / expected if expected else scale
+                candidate = plan_for(remaining, rescaled)
+                switch = _deeper(candidate.chosen, option)
+                replans.append(
+                    Replan(
+                        after=int(np.count_nonzero(answered)),
+                        trigger=trigger,
+                        expected_rate=expected,
+                        observed_rate=observed,
+                        chosen=candidate.chosen if switch else option,
+                    )
+                )
+                if switch:
+                    current, option, scale, pending = (
+                        candidate,
+                        candidate.chosen,
+                        rescaled,
+                        remaining,
+                    )
+                    switched = True
+                    break
+            if not switched:
+                break
+        return distance, dataclasses.replace(plan, replans=tuple(replans))
 
     def _count(
         self,
@@ -921,7 +1331,7 @@ class Graph:
         self,
         anchors: Selection,
         *,
-        max_hops: int,
+        max_hops: int | None,
         direction: SearchDirection,
         engine: str | None = None,
     ) -> SearchResult:
@@ -943,7 +1353,11 @@ class Graph:
     def _branching_factor(self, direction: SearchDirection) -> float:
         if direction != "both":
             return self.stats.branching_factor
-        degree = np.diff(self._undirected_csr.indptr).astype(np.float64)
+        return self._undirected_branching_factor
+
+    @cached_property
+    def _undirected_branching_factor(self) -> float:
+        degree = self._undirected_degree.astype(np.float64)
         mean = degree.mean() if len(degree) else 0.0
         return float((degree @ degree) / len(degree) / mean) if mean else 0.0
 
@@ -976,6 +1390,20 @@ class Graph:
             (self.out_csr.diagonal(), (diagonal, diagonal)), shape=self.out_csr.shape
         )
         return (self.out_csr + self.in_csr - loops).tocsr()
+
+    @cached_property
+    def _components(self) -> npt.NDArray[np.int64]:
+        """Weakly connected component of each node, computed on first use."""
+        kernels = get_engine(get_option("compute.engine"))
+        return kernels.weak_components(self.out_csr.indptr, self.out_csr.indices)
+
+    @cached_property
+    def _n_components(self) -> int:
+        return int(self._components.max(initial=-1)) + 1
+
+    @cached_property
+    def _component_entry_cache(self) -> dict[bool, npt.NDArray[np.int64]]:
+        return {}
 
     @cached_property
     def _undirected_csr(self) -> sp.csr_array:
@@ -1039,3 +1467,39 @@ def _preview(values: Any) -> str:
     items = pd.Index(values)[:_MAX_REPORTED].tolist()
     more = len(values) - len(items)
     return repr(items) + (f" and {more} more" if more > 0 else "")
+
+
+def _depth(option: Option) -> float:
+    return math.inf if option.backward_hops is None else option.backward_hops
+
+
+def _split(plan: QueryPlan, depth: int) -> Option:
+    """Return the plan's option searching `depth` hops from the anchors, or make one."""
+    for option in plan.options:
+        if option.backward_hops == depth:
+            return option
+    forward = None if plan.max_hops is None else plan.max_hops - depth
+    name = "candidates" if depth == 0 else "bidirectional"
+    return Option(name, depth, forward, math.nan)
+
+
+def _deeper(option: Option, than: Option) -> bool:
+    """Whether `option` searches more hops from the anchors than `than`."""
+    return _depth(option) > _depth(than)
+
+
+def _switch_test(expected: float, option: Option, plan_at: Any) -> Any:
+    """Sequential test for `option`, or ``None`` when no hit rate would justify a switch.
+
+    `plan_at(r)` plans the pending candidates with every hit rate scaled by
+    ``r``. The test's alternative is the largest power of two ``r`` below 1
+    at which the plan moves to a deeper split. ``_sequential.TEST`` picks
+    the test, or none.
+    """
+    if _sequential.TEST is None or not 0 < expected < 1:
+        return None
+    for j in range(1, 31):
+        ratio = 0.5**j
+        if _deeper(plan_at(ratio).chosen, option):
+            return _sequential.TESTS[_sequential.TEST](expected, expected * ratio)
+    return None

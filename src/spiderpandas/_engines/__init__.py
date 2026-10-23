@@ -14,6 +14,7 @@ from spiderpandas._engines.base import (
     CountResult,
     Engine,
     SearchResult,
+    Workspace,
 )
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "CountResult",
     "Engine",
     "SearchResult",
+    "Workspace",
     "available_engines",
     "get_engine",
 ]

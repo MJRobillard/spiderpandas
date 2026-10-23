@@ -56,7 +56,15 @@ def load_edge_list(path: str) -> pd.DataFrame:
     )
 
 
-LIBRARIES = ["spiderpandas", "igraph", "igraph per-anchor", "networkit", "rustworkx", "networkx"]
+LIBRARIES = [
+    "spiderpandas",
+    "igraph",
+    "igraph per-anchor",
+    "networkit",
+    "scipy",
+    "rustworkx",
+    "networkx",
+]
 
 
 def best_of(fn: Callable[[], Any], repeat: int, slow: float = 10.0) -> tuple[Any, float]:
@@ -69,6 +77,25 @@ def best_of(fn: Callable[[], Any], repeat: int, slow: float = 10.0) -> tuple[Any
         if best > slow:
             break
     return result, best
+
+
+def best_of_query(
+    fn: Callable[[], tuple[Any, float, float]], repeat: int, slow: float = 10.0
+) -> tuple[Any, float, float]:
+    """Like best_of for fn returning (result, query_s, setup_s): keep the fastest query.
+
+    Setup time is excluded from the cutoff, so routes with a large setup cost
+    still get every repeat; the setup reported is that of the fastest query.
+    """
+    best: tuple[Any, float, float] | None = None
+    for _ in range(repeat):
+        run = fn()
+        if best is None or run[1] < best[1]:
+            best = run
+        if best[1] > slow:
+            break
+    assert best is not None
+    return best
 
 
 def timed(fn: Callable[[], Any]) -> tuple[Any, float]:
@@ -117,6 +144,14 @@ class Libraries:
 
         # Searches from the anchors walk edges backward, so rustworkx gets the reversed graph.
         self.rxr, self.build["rustworkx"] = timed(rustworkx_reversed)
+
+        def scipy_reversed() -> Any:
+            from scipy.sparse import csr_matrix
+
+            # Row = dst, column = src: a search along rows walks edges backward.
+            return csr_matrix((np.ones(len(src)), (dst, src)), shape=(n, n))
+
+        self.sp, self.build["scipy"] = timed(scipy_reversed)
 
         self.nxr = None
         if len(src) <= networkx_max_edges:
@@ -200,6 +235,24 @@ class Libraries:
         out = np.full(self.n, -1, dtype=np.int64)
         out[finite] = distance[finite].astype(np.int64) - 1
         return out, query_s, attach + detach
+
+    # -- scipy: multi-source Dijkstra on unit weights, optionally depth-limited --
+
+    def scipy_distance(self, anchors: np.ndarray, limit: float = np.inf) -> np.ndarray:
+        from scipy.sparse.csgraph import dijkstra
+
+        dist = dijkstra(
+            self.sp,
+            directed=True,
+            indices=np.flatnonzero(anchors),
+            unweighted=True,
+            limit=limit,
+            min_only=True,
+        )
+        out = np.full(self.n, -1, dtype=np.int64)
+        finite = np.isfinite(dist)
+        out[finite] = dist[finite].astype(np.int64)
+        return out
 
     # -- rustworkx and NetworkX: multi-source BFS layers ---------------------
 
@@ -307,51 +360,58 @@ def main() -> None:
             for k in (2, 3):
                 truth, t = best_of(lambda: g.has_within(anchors, k).to_numpy(), args.repeat)
                 record("reach", k, "spiderpandas", t)
-                (within, q, setup), _ = best_of(lambda: libs.igraph_reach(anchors, k), 1)
+                within, q, setup = best_of_query(lambda: libs.igraph_reach(anchors, k), args.repeat)
                 assert np.array_equal(within, truth)
                 record("reach", k, "igraph", q, setup)
                 within, t = best_of(lambda: libs.igraph_reach_per_anchor(anchors, k), args.repeat)
                 assert np.array_equal(within, truth)
                 record("reach", k, "igraph per-anchor", t)
-                (dist, q, setup), _ = best_of(lambda: libs.networkit_distance(anchors), 1)
+                dist, q, setup = best_of_query(lambda: libs.networkit_distance(anchors), args.repeat)
                 assert np.array_equal((dist >= 0) & (dist <= k), truth)
                 record("reach", k, "networkit", q, setup)
+                dist, t = best_of(lambda: libs.scipy_distance(anchors, limit=k), args.repeat)
+                assert np.array_equal(dist >= 0, truth)
+                record("reach", k, "scipy", t)
                 layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
                 reached = layers_to_distance(layers, n)
                 assert np.array_equal((reached >= 0) & (reached <= k), truth)
                 record("reach", k, "rustworkx", t)
                 if libs.nxr is not None:
-                    layers, t = best_of(lambda: libs.networkx_layers(anchors, k), 1)
+                    layers, t = best_of(lambda: libs.networkx_layers(anchors, k), args.repeat)
                     assert np.array_equal(layers_to_distance(layers, n) >= 0, truth)
                     record("reach", k, "networkx", t)
 
             distance = g.distance_to(anchors).fillna(-1).to_numpy(dtype=np.int64)
             truth, t = best_of(lambda: g.distance_to(anchors), args.repeat)
             record("distance", None, "spiderpandas", t)
-            (dist, q, setup), _ = best_of(lambda: libs.igraph_distance(anchors), 1)
+            dist, q, setup = best_of_query(lambda: libs.igraph_distance(anchors), args.repeat)
             assert np.array_equal(dist, distance)
             record("distance", None, "igraph", q, setup)
-            (dist, q, setup), _ = best_of(lambda: libs.networkit_distance(anchors), 1)
+            dist, q, setup = best_of_query(lambda: libs.networkit_distance(anchors), args.repeat)
             assert np.array_equal(dist, distance)
             record("distance", None, "networkit", q, setup)
+            dist, t = best_of(lambda: libs.scipy_distance(anchors), args.repeat)
+            assert np.array_equal(dist, distance)
+            record("distance", None, "scipy", t)
             layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
             assert np.array_equal(layers_to_distance(layers, n), distance)
             record("distance", None, "rustworkx", t)
             if libs.nxr is not None:
-                layers, t = best_of(lambda: libs.networkx_layers(anchors, None), 1)
+                layers, t = best_of(lambda: libs.networkx_layers(anchors, None), args.repeat)
                 assert np.array_equal(layers_to_distance(layers, n), distance)
                 record("distance", None, "networkx", t)
 
             k = 2
             truth, t = best_of(lambda: g.count_within(anchors, k).to_numpy(), args.repeat)
             record("count", k, "spiderpandas", t)
-            counts, t = best_of(lambda: libs.igraph_count(anchors, k), 1)
+            counts, t = best_of(lambda: libs.igraph_count(anchors, k), args.repeat)
             assert np.array_equal(counts, truth)
             record("count", k, "igraph", t)
             record("count", k, "networkit", "n/a")
+            record("count", k, "scipy", "n/a")
             record("count", k, "rustworkx", "n/a")
             if nx_ok:
-                counts, t = best_of(lambda: libs.networkx_count(anchors, k), 1)
+                counts, t = best_of(lambda: libs.networkx_count(anchors, k), args.repeat)
                 assert np.array_equal(counts, truth)
                 record("count", k, "networkx", t)
 
@@ -361,13 +421,16 @@ def main() -> None:
                 args.repeat,
             )
             record("subset", k, "spiderpandas", t)
-            hits, t = best_of(lambda: libs.igraph_subset(anchors, candidates, k), 1)
+            hits, t = best_of(lambda: libs.igraph_subset(anchors, candidates, k), args.repeat)
             assert np.array_equal(hits, truth)
             record("subset", k, "igraph", t)
             record("subset", k, "networkit", "n/a")
+            record("subset", k, "scipy", "n/a")
             record("subset", k, "rustworkx", "n/a")
             if libs.nxr is not None:
-                hits, t = best_of(lambda: libs.networkx_subset(anchors, candidates, k), 1)
+                hits, t = best_of(
+                    lambda: libs.networkx_subset(anchors, candidates, k), args.repeat
+                )
                 assert np.array_equal(hits, truth)
                 record("subset", k, "networkx", t)
             print(f"  {scheme} {p:.1%} anchors: all libraries agree", flush=True)

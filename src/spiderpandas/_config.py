@@ -17,11 +17,18 @@ def _validate_engine(value: Any) -> None:
         raise ValueError(f"compute.engine must be one of {list(ENGINE_NAMES)}, got {value!r}")
 
 
+def _validate_adaptive(value: Any) -> None:
+    if not isinstance(value, bool):
+        raise ValueError(f"planner.adaptive must be True or False, got {value!r}")
+
+
 _DEFAULTS: dict[str, Any] = {
     "compute.engine": os.environ.get("SPIDERPANDAS_ENGINE", "auto"),
+    "planner.adaptive": False,
 }
 _VALIDATORS: dict[str, Callable[[Any], None]] = {
     "compute.engine": _validate_engine,
+    "planner.adaptive": _validate_adaptive,
 }
 for _key, _value in _DEFAULTS.items():
     _VALIDATORS[_key](_value)
@@ -46,6 +53,13 @@ def get_option(key: str) -> Any:
             it is installed (``pip install "spiderpandas[fast]"``) and
             ``"numpy"`` otherwise. The environment variable
             ``SPIDERPANDAS_ENGINE`` sets the default.
+
+        ``planner.adaptive`` : bool, default False
+            Experimental. Let a query planned with ``strategy="auto"``
+            switch to a deeper split while it runs, when searches from the
+            candidates find anchors much less often than planned. Answers
+            are the same either way; the batching it needs costs about 20%
+            on queries that never switch (``docs/theory.md`` section 6).
 
     Returns
     -------

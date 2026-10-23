@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -247,7 +249,9 @@ class TestPlans:
     def test_explain_matches_query(self, family):
         plan = family.explain("in_trouble", 2, candidates="index == 'Hal'")
         result = family.has_within("in_trouble", 2, candidates="index == 'Hal'")
-        assert result.attrs["plan"] == plan
+        # Results also record what ran, such as the search from the anchors.
+        assert result.attrs["plan"].anchor_search is not None
+        assert dataclasses.replace(result.attrs["plan"], anchor_search=None) == plan
         assert result.index.tolist() == ["Hal"]
 
     def test_explain_prints_options(self, family):

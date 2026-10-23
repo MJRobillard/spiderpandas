@@ -115,6 +115,16 @@ convention = "numpy"
 # Each timed lambda is called immediately by best_of/timed, inside the loop
 # iteration that defines it, so late binding of loop variables cannot occur.
 "benchmarks/bench_libraries.py" = ["D", "B023"]
+"benchmarks/bench_subset_betweenness.py" = ["D", "B023"]
+"benchmarks/bench_real_graphs.py" = ["D", "B023"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["spiderpandas", "oracle", "strategies", "bench_load", "bench_direction"]
+known-first-party = [
+    "spiderpandas",
+    "oracle",
+    "strategies",
+    "bench_load",
+    "bench_direction",
+    "bench_libraries",
+    "bench_planner",
+]
