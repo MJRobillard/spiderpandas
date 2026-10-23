@@ -325,6 +325,160 @@ results (89% chosen, worst regret 1.66) but not the held-out graph's (69%
 chosen, geometric-mean regret 1.09), so the planner uses the uncalibrated
 model above.
 
+**Clustered anchors on the benchmark graph.** Adding a third anchor scheme,
+`clustered` (the $\lvert S\rvert$ nodes nearest a random node, ignoring
+direction), does not hurt the planner on this graph: its clustered
+configurations have regret at most 1.10. In a small-world graph a ball of
+nodes around one node already contains hubs that most candidates reach
+within a hop or two, so candidates meet anchors about as often as the global
+edge share predicts. The cost model breaks only when the anchors sit in a
+region that the rest of the graph reaches through few edges, which the next
+two parts address.
+
+**Connected components.** No path leaves a weakly connected component. Let
+$C_S$ be the union of the components holding an anchor, and
+$\mathrm{vol}(C_S)$ its adjacency entries. Then a candidate outside $C_S$ is
+unreached for every $k$, with no search; every search, from the anchors or
+from a candidate inside $C_S$, reads at most $\mathrm{vol}(C_S)$ entries; and
+the cost model's caps at $m$ become caps at $\mathrm{vol}(C_S)$:
+
+$$
+W(h)=\min\big(\mathrm{vol}(C_S),\ \mathrm{vol}_{in}(S)\,G(h)\big)
++\lvert T\cap C_S\rvert\cdot\min\Big(\bar d_T\,G(k-h),\ \mathrm{vol}(C_S),\ \tfrac{1}{s_h}\Big).
+$$
+
+Both changes are exact. The components are labeled once per graph, on first
+use, by a union-find over the edges: about 0.15 s for $10^6$ nodes and
+$10^7$ edges. Per-component entry counts are cached, so each query adds
+one pass over the anchor mask. On a graph whose 10,000 anchors lie in a
+20,000-node component and whose 1,000 candidates lie in a separate
+1,000,000-node one, a reach query within 4 hops went from 29.7 ms to
+1.1 ms. `explain` reports the share of entries in $C_S$ and the
+candidates answered without a search.
+
+**Fixed costs per query.** A search that reaches a few hundred nodes should
+not cost a pass over all $n$. The multi-source search writes into a label
+array kept with the graph and resets only the entries it set, using its own
+queue as the list to reset, so it costs time in proportion to the nodes it
+reaches; per-candidate searches reuse that workspace's visit stamps, and
+each concurrent query borrows its own workspace from a pool. Planning reads
+the anchors' positions and cached degree arrays rather than scanning masks.
+On the GLEIF ownership graph ($3.5\cdot10^6$ entities), screening 54,929
+candidates against 225 sanctioned anchors went from 24–36 ms to about 6 ms;
+what remains is converting the boolean selections to positions and labeling
+the result with string ids.
+
+**Measuring the search from the anchors.** The estimate $G(h)=\sum_{i<h}
+\kappa^i$ assumes neighborhoods grow geometrically, as in a small-world
+graph. A power grid is nearly planar: neighborhoods grow polynomially, so the
+estimate for searching from the anchors saturates at the whole graph while
+the search itself stays small. On the 70,000-bus ACTIVSg grid, the search
+from 70 anchors to depth 8 read 21,473 entries where the model capped its
+estimate at all 166,636, and the planner chose a bidirectional split that
+took 5.30 ms against 0.52 ms from the anchors (10.33 ms against 1.49 ms with
+700 anchors). The same overestimate appears when the anchors fill a small
+region joined to the rest by a few edges.
+
+So when the chosen plan is not the search from the anchors, that search runs
+first, with a budget of the chosen plan's estimated cost $W(h^*)$:
+
+- if it finishes within the budget, it is the answer;
+- if it stops after completing $L\ge h^*$ layers, its labels are exact to
+  depth $L$, which is the split $h=L$, and the candidates are searched
+  forward $k-L$ hops;
+- if it stops short of $h^*$, the chosen plan runs as estimated.
+
+The layer that crosses the budget keeps its labels: every one is an exact
+distance, so it only lowers the forward searches' cost, provided a reach
+search stops only on a label within $k$ (a label one layer deeper than $L$
+does not settle reach, and the kernels check this). The search adds at most
+its budget, the chosen plan's estimated cost, to what the query would have
+read without it; when the estimate is right, that bounds the query at about
+twice the chosen plan, as in the ski-rental rule below. `explain` reports
+the estimate; results record the search in `plan.anchor_search`.
+
+*Measured.* On the planner benchmark, where the cost model is mostly right,
+the search from the anchors costs a little: query time without it divided by
+time with it has a geometric mean of 0.97 (best 1.46, worst 0.59, faster in
+19 and slower in 27 of 54 configurations). On the three largest ACTIVSg
+grids it moved spiderpandas from slower than the fastest other library
+(geometric mean 0.73, faster in 15 of 36 configurations) to faster (1.14,
+faster in 24 of 36); every "all buses, $k=8$" configuration went from
+0.18–0.42× the fastest library to 1.06–2.97×.
+
+**Replanning while the query runs (experimental).** The estimate $s_h$
+assumes the anchors are spread like the global edge share says. A
+candidate far from clustered anchors hits far less often, and its search
+reads its whole $(k-h)$-hop neighborhood. With `planner.adaptive` on, a
+query that searches from the candidates checks the estimate against what
+the searches observe, and switches to a deeper split when it is wrong.
+Answers already given stay, because every split is exact.
+
+The candidates are searched in random order, in batches of 32, 64, ...,
+up to 4,096 candidates in all, so that candidates ordered by region do not
+bias the evidence. After each batch, Wald's sequential probability ratio
+test weighs two hit rates per adjacency entry read: the planned one,
+$H_0\colon p=s_h$, and the rate at which a deeper split would become
+cheaper, $H_1\colon p=\rho^*s_h$, where $\rho^*$ is the largest power of
+two below 1 at which the cost model, with every hit rate scaled by
+$\rho^*$, picks a deeper split. Putting $H_1$ at that break-even point
+tests only the difference that would change the decision. The log-likelihood
+ratio $\Lambda$ is compared with Wald's thresholds
+$\ln\frac{1-\beta}{\alpha}$ (replan) and $\ln\frac{\beta}{1-\alpha}$ (stop
+testing), with $\alpha=\beta=0.01$. A replan rescales every hit rate by the
+observed rate over the planned one, re-runs the cost model for the
+remaining candidates, and switches only to a deeper split.
+
+Three nuisance quantities make a single $p$ an approximation: hit rates
+differ between candidates, entries read within one search are correlated
+(they share frontiers and hubs), and each search is cut off by its own
+neighborhood. Two likelihoods were compared:
+
+- *Pooled*: every entry read is a Bernoulli trial,
+  $\Lambda = H\ln\frac{p_1}{p_0} + (R-H)\ln\frac{1-p_1}{1-p_0}$ for $H$ hits
+  in $R$ entries. Its error rates are only nominal: one search that reads
+  1,000 entries counts as 1,000 trials.
+- *Conditional* (the default test): every candidate is one trial,
+  conditioned on its estimated reach $r_i=\min\big(d_{out}(v_i)\,G(k-h),\
+  \mathrm{vol}(C_S)\big)$. Each candidate draws its own hit rate from a beta
+  distribution with mean $p$ and concentration $\phi$ (beta-binomial), so it
+  misses with probability $B(a, b+r_i)/B(a,b)$, $a=\phi p$,
+  $b=\phi(1-p)$, and a long fruitless search is strong but not overwhelming
+  evidence. $\phi=10$ is fixed; $\phi\to\infty$ recovers independent
+  entries, $(1-p)^{r_i}$.
+
+Because the test can be wrong, a budget also triggers a replan once the
+entries read reach the estimated cost of the cheapest deeper split (the
+ski-rental rule), and doubles after a replan that keeps the plan. That
+bounds the work at about twice the cheaper of the two plans, whatever the
+test does.
+
+*Measured,* before the search from the anchors above was added. On the 54
+configurations of the planner benchmark (uniform,
+hub and clustered anchors), replanning fired once and never switched, while
+the batching it needs made queries slower:
+
+| | static plan | budget only | pooled test | conditional, independent entries | conditional, beta-binomial |
+|---|---|---|---|---|---|
+| end-to-end regret, geometric mean | 1.01 | 1.21 | 1.21 | 1.22 | 1.24 |
+
+On Elliptic with its own illicit labels, it never fired either; there,
+queries take 2–4 ms and fixed costs dominate. It does fire where the model
+is wrong. On a 210,000-node graph whose 5,000 anchors lie in a
+10,000-node region joined to the rest by one edge, the static plan answers
+1,000 candidates within 4 hops in 13.5 ms. The conditional test replans
+after the first 32 candidates, which brings the query to 8.8 ms; on the
+11,000-node version of this graph in the test suite, the budget alone fires
+only after more than 900 of the 1,000. Searching from the anchors would
+take 3.8 ms:
+the replan moves to $h=2$, not $h=k$, because the cost model also
+overestimates the search from the anchors, assuming it expands into the
+whole graph, and the test observes only the candidates' side. The search
+from the anchors above now measures that side before the plan runs.
+Replanning, which watches the candidates' side, stays off by default until
+its batching overhead is removed. `benchmarks/bench_planner.py` reproduces
+the comparison, including `--elliptic DIR`.
+
 ## 7. The same plan on Amazon Neptune
 
 The cost model needs exactly two primitives:
@@ -392,7 +546,16 @@ $W_{fwd}$, but the factor $\lvert T\rvert$ remains.
   switches sides automatically.
 - **Clustered anchors (homophily).** If $S$ is concentrated in one region,
   layers overlap sooner and saturate earlier. The search remains bounded by
-  $m$, but the advantage over a small $T$ shrinks.
+  $m$, but the advantage over a small $T$ shrinks. The cost model's own
+  estimates suffer too, in both directions: candidates far from the cluster
+  meet anchors less often than the global edge share says, and the search
+  from the anchors stays smaller than $G(h)$ predicts. When the cluster is a
+  separate component, both are corrected exactly (§6). When it is joined to
+  the rest by a few edges, the static plan can be up to 3.6× slower than
+  searching from the anchors. Searching from the anchors first, within the
+  chosen plan's budget (§6), corrects the anchors' side when that search is
+  cheap; when the candidates' side is the one underestimated, the budget is
+  too small to help, and only replanning (§6) reacts.
 - **Distinct counts per node.** "How many distinct members of $S$ lie within
   $k$ hops of each node" cannot be read off one multi-source search, and no
   search can stop early. It needs either one search per anchor, costing

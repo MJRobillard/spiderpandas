@@ -21,6 +21,7 @@ Each library answers through its fastest available route:
 |---|---|---|---|
 | igraph | virtual super-source joined to every anchor, then `neighborhood(order=k+1)` or `bfs`; for reach, also the union of per-anchor `neighborhood(order=k)`, which needs no setup | `neighborhood(anchors, order=k)`, tallied | `neighborhood(candidates, order=k)` |
 | networkit | virtual super-source, then `ReverseBFS` (no depth limit) | no depth-limited search | no depth-limited search |
+| scipy | multi-source `csgraph.dijkstra(min_only=True, unweighted=True, limit=k)` on the reversed graph | no low-memory per-source output | no low-memory per-source output |
 | rustworkx | multi-source `digraph_bfs_layers` on the reversed graph (no depth limit) | no depth-limited search | no depth-limited search |
 | NetworkX | multi-source `bfs_layers`, stopped after $k$ layers | `single_source_shortest_path_length(cutoff=k)` per anchor | the same, per candidate |
 
@@ -33,8 +34,11 @@ rather than forced through a slower route.
   spiderpandas' on every run; a benchmark that disagrees fails.
 - **Single-threaded.** networkit and rustworkx are pinned to one thread;
   igraph, NetworkX and spiderpandas' numba engine are single-threaded.
-- **Warm queries.** Query times are the best of three runs after the graph is
-  built and, for spiderpandas, after the numba kernels are compiled.
+- **Warm queries.** Every library's query time is the best of three runs
+  (a run over 10 s is not repeated) after the graph is built and, for
+  spiderpandas, after the numba kernels are compiled. For routes with
+  per-query setup, the best query time is kept and the setup is that of the
+  same run.
 - **One-off costs reported separately.** *Build* is converting an edge list
   into the library's graph. *Setup* is per-query preparation, such as
   attaching and removing the super-source in igraph and networkit; it is
@@ -47,14 +51,20 @@ rather than forced through a slower route.
 
 ## Caveats
 
-- The real-world graphs carry no fraud labels, so anchors are sampled on real
-  topology: uniformly at 0.1% and 1%, and in proportion to degree ("hubs") at
-  0.1%. Real labels tend to cluster, which `theory.md` §8 discusses.
+- The library comparison samples anchors: uniformly at 0.1% and 1%, and in
+  proportion to degree ("hubs") at 0.1%. Real labels tend to cluster, which
+  `theory.md` §8 discusses; the real-graph comparison below uses natural
+  labels where the data has them.
 - graph-tool is not included because it is not installable from PyPI.
 - Timings come from one machine (16 cores, 25 GB, WSL2); ratios are more
   portable than absolute seconds.
 
 ## Results
+
+> **Pending re-run.** The tables below were measured before every library was
+> given best-of-three timing and before scipy was added. Re-run
+> `benchmarks/bench_libraries.py` and refresh them before relying on the
+> ratios, especially the ones near 1×.
 
 Against each workload's fastest competitor, including any per-query setup,
 on the 10M-edge graph:
@@ -76,7 +86,8 @@ with short searches from the candidates (`theory.md` §6), while igraph has to
 expand each candidate's full $k$-hop neighborhood.
 
 **Where spiderpandas loses.** On the 1M-edge graph igraph wins two
-millisecond-scale queries (0.002 s against 0.003 s). At that size the
+millisecond-scale queries (reach, $k=2$, 0.1% uniform anchors: 0.0011 s
+against 0.0017 s; count: 0.0015 s against 0.0027 s). At that size the
 fixed cost of a spiderpandas call (resolving the selection, planning, and
 building a pandas result) is larger than the search itself.
 
@@ -137,5 +148,78 @@ Query seconds; igraph super-source setup and networkit setup are excluded here a
 
 Build seconds: spiderpandas 0.2, igraph 0.5, networkit 0.1, rustworkx 0.3, networkx 3.0.
 
-Results on real topologies, from the Stanford Large Network Dataset
-Collection, are added once those graphs are measured.
+## Real graphs
+
+`benchmarks/bench_real_graphs.py` asks the subset question, "which of these
+candidates are within $k$ hops of an anchor?", on real topology, with natural
+labels as anchors where the data has them. Every competitor takes its fastest
+route, including answering for every node and slicing the candidates out, and
+every answer is checked. Raw measurements are in
+`benchmarks/results/real_graphs.csv`.
+
+| dataset | graph | anchors | spiderpandas against the fastest other library, geometric mean (range) | configurations won |
+|---|---|---|---|---|
+| Higgs Twitter followers | 456,631 users, 14.9M directed edges; one component; branching factor 107.8 | sampled users (no activity file) | **104×** (50–216×) | 6 of 6 |
+| Elliptic Bitcoin | 203,769 transactions, 234,355 edges; largest component 3.9% | 4,545 labeled illicit | **1.9×** (1.5–2.4×) | 3 of 3 |
+| GEM energy ownership + GLEIF | 3.5M entities, 419,938 links; largest component 3.7% | 509 sanctioned; 1,310 state-owned | **1.4×** (0.85–2.9×) | 4 of 6 |
+| ACTIVSg synthetic grids (10k, 25k, 70k buses) | near-planar, branching factor about 1 | 0.1% and 1% of buses | **1.0×** (0.09–3.9×) | 22 of 36 |
+
+**Where it wins by two orders of magnitude.** The Higgs follower graph is the
+shape the planner is built for: one giant component with hubs of up to 51,386
+followers. Every other route either expands each candidate's huge $k$-hop
+neighborhood (igraph) or searches most of the graph from the anchors
+(networkit, scipy, rustworkx); spiderpandas searches from each candidate and
+stops at the first anchor, or meets the anchors after one hop.
+
+| anchors | candidates | k | spiderpandas ms | plan | fastest other, ms | speedup |
+|---|---|---|---|---|---|---|
+| uniform 0.1% (456) | random (1,000) | 2 | 1.66 | bidirectional h=1 | igraph per-anchor union 83.62 | 50.45x |
+| uniform 0.1% (456) | random (1,000) | 3 | 1.10 | bidirectional h=1 | networkit reverse BFS 238.32 | 216.42x |
+| uniform 1.0% (4,566) | random (1,000) | 2 | 3.24 | candidates h=0 | igraph per-candidate 206.85 | 63.90x |
+| uniform 1.0% (4,566) | random (1,000) | 3 | 2.30 | candidates h=0 | networkit reverse BFS 203.32 | 88.41x |
+| hubs 0.1% (456) | random (1,000) | 2 | 1.64 | candidates h=0 | networkit reverse BFS 201.33 | 122.77x |
+| hubs 0.1% (456) | random (1,000) | 3 | 1.60 | candidates h=0 | networkit reverse BFS 268.67 | 167.48x |
+
+**Where it is a modest win.** Elliptic is sparse (branching factor 1.1), so
+every route is cheap and spiderpandas' fixed cost per call is a large share of
+its time. On the ownership graph about half of GEM's energy companies
+(13,640–14,683 of 27,198) share no component with an anchor and are answered
+from the component labels alone; the advantage grows with $k$, where igraph's
+per-anchor neighborhoods grow.
+
+| anchors | candidates | k | spiderpandas ms | plan | fastest other, ms | speedup |
+|---|---|---|---|---|---|---|
+| illicit (4,545) | random (1,000) | 2 | 1.13 | candidates h=0 | igraph per-candidate, component-filtered 2.71 | 2.41x |
+| illicit (4,545) | random (1,000) | 4 | 1.61 | candidates h=0 | rustworkx BFS layers 3.02 | 1.88x |
+| illicit (4,545) | random (1,000) | 6 | 1.85 | bidirectional h=2 | rustworkx BFS layers 2.85 | 1.53x |
+
+"Exposed" counts GEM energy companies within $k$ ownership links of an anchor,
+treating links as undirected (so sister companies under a common parent
+count); it is a screening signal, not a finding about any company.
+
+| anchors | candidates | k | exposed | spiderpandas ms | plan | fastest other, ms | speedup |
+|---|---|---|---|---|---|---|---|
+| sanctioned (509) | GEM energy companies (27,198) | 2 | 1,149 | 6.25 | anchors h=2 | igraph per-anchor union 5.32 | 0.85x |
+| sanctioned (509) | GEM energy companies (27,198) | 3 | 2,267 | 6.45 | anchors h=3 | igraph per-anchor union 5.62 | 0.87x |
+| sanctioned (509) | GEM energy companies (27,198) | 4 | 4,201 | 7.55 | anchors h=4 | igraph per-anchor union 16.59 | 2.20x |
+| state-owned (1,310) | GEM energy companies (27,198) | 2 | 5,098 | 6.13 | anchors h=2 | igraph per-anchor union 6.18 | 1.01x |
+| state-owned (1,310) | GEM energy companies (27,198) | 3 | 7,687 | 7.39 | anchors h=3 | igraph per-anchor union 12.56 | 1.70x |
+| state-owned (1,310) | GEM energy companies (27,198) | 4 | 10,376 | 7.83 | bidirectional h=3 | networkit super-source BFS 22.38 | 2.86x |
+
+**Where it loses.** On the grids with 0.1% of buses as anchors (10 to 70),
+igraph's union of per-anchor neighborhoods takes 0.02–0.48 ms at $k\le4$,
+below spiderpandas' fixed cost per call; spiderpandas wins 5 of those 18
+configurations, all at $k=4$ or 8. With 1% of buses as anchors it wins 17 of
+18, up to 3.9×. Per-grid geometric means are 0.64× (10k buses), 1.07× (25k)
+and 1.53× (70k).
+
+**One-off costs.** On the Higgs graph igraph takes 13.8 s to build and 1.1 s
+to label weakly connected components; spiderpandas labels them in 0.17 s.
+
+**Data.** The Higgs graph is Network Repository's mirror of SNAP's
+`higgs-social_network`; SNAP's activity file, which identifies the real early
+spreaders, was not available, so anchors are sampled. GLEIF's Golden Copy is
+open data; OpenSanctions' bulk files, which carry Global Energy Monitor's
+Global Energy Ownership Tracker (CC BY 4.0), are free for non-commercial use.
+The ACTIVSg cases are Texas A&M's synthetic grids, as distributed with
+MATPOWER. The script's docstring lists every source.

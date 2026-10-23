@@ -9,6 +9,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Real-graph benchmark (`benchmarks/bench_real_graphs.py`): which candidates
+  are within `k` hops of an anchor, against igraph, networkit, scipy,
+  rustworkx and NetworkX on their fastest routes, every answer checked. On
+  the Higgs Twitter follower graph (14.9M edges) spiderpandas is 50–216×
+  faster than the fastest other library (geometric mean 104×); on Elliptic
+  with its illicit labels 1.9×, on GEM energy ownership joined to GLEIF with
+  sanctioned and state-owned anchors 1.4×, and on the ACTIVSg synthetic grids
+  1.0× (winning 22 of 36 configurations). Results in
+  `benchmarks/results/real_graphs.csv` and `docs/benchmarks.md`.
+- The search from the anchors runs first when the plan chose otherwise,
+  within the chosen plan's estimated cost (`QueryPlan.anchor_search`). If it
+  finishes, it is the answer; if it stops, its labels are exact to the depth
+  it completed and the candidates are searched forward from there. This
+  corrects the cost model where neighborhoods grow slowly: on the 70,000-bus
+  ACTIVSg grid an all-buses query within 8 hops of 70 anchors went from
+  5.30 ms to 0.58 ms. On the planner benchmark, where the model is mostly right, it costs
+  3% in geometric mean (worst case 1.7× slower).
+- Candidates in a weakly connected component without anchors are answered
+  without a search, and every search's cost is capped by the anchors'
+  components (`QueryPlan.n_isolated`, `QueryPlan.anchor_region_share`). The
+  components are labeled once per graph by a compiled union-find, about
+  0.15 s for 10M edges against 1.3 s for igraph.
+- Experimental replanning, off by default (`planner.adaptive`): a query that
+  searches from the candidates checks the planned hit rate against what its
+  searches observe, with Wald's sequential probability ratio test, and
+  switches to a deeper split when they hit too rarely. A pooled test and a
+  conditional, beta-binomial one are available, with a budget trigger that
+  bounds the cost. Replans are recorded in `QueryPlan.replans`;
+  `QueryPlan.final` is the option that answered last.
+- `bench_planner.py` compares the planner with and without the search from
+  the anchors and with each replanning variant, and accepts `clustered`
+  anchors and the Elliptic graph (`--elliptic DIR`, `--anchors illicit`).
+- `Graph.path_nodes(sources, targets, max_hops=None)` marks the nodes on some
+  walk from a source to a target, from two searches. Every source-target path
+  lies inside the marked nodes, so path computations such as
+  `networkx.betweenness_centrality_subset` give identical results on the
+  induced subgraph. `benchmarks/bench_subset_betweenness.py` compares NetworkX
+  with and without this pruning and checks every result for agreement.
 - Elliptic case study (`benchmarks/case_study_elliptic.py`,
   `docs/case_study_elliptic.md`): with half the labels known, hop features
   raise illicit-transaction PR-AUC from 0.788 to 0.844 on all features, and
@@ -82,6 +120,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Load benchmark (`benchmarks/bench_load.py`): 10M edges over 1M nodes build
   in 1.5 s with statistics in 0.06 s (peak RSS 811 MB, of which 388 MB is the
   input frames), measured on a laptop under WSL2 with Python 3.13.
+
+### Changed
+
+- Queries no longer pay for the size of the graph when their searches are
+  small. The search from the anchors writes into a label array kept with the
+  graph and resets only the entries it set; per-candidate searches reuse its
+  scratch arrays; planning reads cached degrees and the anchors' positions;
+  boolean arrays and id-indexed boolean Series are used without conversion.
+  Screening 54,929 candidates on the 3.5M-entity GLEIF graph went from
+  24–36 ms to about 6 ms.
 
 ### Fixed
 

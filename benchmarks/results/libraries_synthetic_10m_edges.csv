@@ -1,71 +1,87 @@
 dataset,workload,library,query_s,anchors,k,setup_s
-synthetic,build,spiderpandas,2.76787421500012,,,
-synthetic,build,igraph,8.936731969999528,,,
-synthetic,build,networkit,2.1514983380002377,,,
-synthetic,build,rustworkx,4.78906151999945,,,
-synthetic,reach,spiderpandas,0.015386777000458096,uniform 0.1%,2.0,0.0
-synthetic,reach,igraph,0.015566273999866098,uniform 0.1%,2.0,9.489748593998229
-synthetic,reach,igraph per-anchor,0.016847193001012783,uniform 0.1%,2.0,0.0
-synthetic,reach,networkit,0.43465058199944906,uniform 0.1%,2.0,0.03923472799942829
-synthetic,reach,rustworkx,3.567591643999549,uniform 0.1%,2.0,0.0
-synthetic,reach,spiderpandas,0.03820708399871364,uniform 0.1%,3.0,0.0
-synthetic,reach,igraph,0.10212503000002471,uniform 0.1%,3.0,9.693263125998783
-synthetic,reach,igraph per-anchor,0.1367053060002945,uniform 0.1%,3.0,0.0
-synthetic,reach,networkit,0.46079880700017384,uniform 0.1%,3.0,0.0016910139984247508
-synthetic,reach,rustworkx,3.370361948998834,uniform 0.1%,3.0,0.0
-synthetic,distance,spiderpandas,0.25301790699995763,uniform 0.1%,,0.0
-synthetic,distance,igraph,0.8512284440002986,uniform 0.1%,,10.109332022999297
-synthetic,distance,networkit,0.6473768960004236,uniform 0.1%,,0.01075650400161976
-synthetic,distance,rustworkx,3.7848859509995236,uniform 0.1%,,0.0
-synthetic,count,spiderpandas,0.019264272999862442,uniform 0.1%,2.0,0.0
-synthetic,count,igraph,0.024727765001443913,uniform 0.1%,2.0,0.0
+synthetic,build,spiderpandas,2.517041593000613,,,
+synthetic,build,igraph,8.441929734999576,,,
+synthetic,build,networkit,2.1262213369991514,,,
+synthetic,build,rustworkx,4.53556186899732,,,
+synthetic,build,scipy,0.43984151100085,,,
+synthetic,reach,spiderpandas,0.01280530800067936,uniform 0.1%,2.0,0.0
+synthetic,reach,igraph,0.014926439002010738,uniform 0.1%,2.0,9.271212085997831
+synthetic,reach,igraph per-anchor,0.017931092999788234,uniform 0.1%,2.0,0.0
+synthetic,reach,networkit,0.4872831489992677,uniform 0.1%,2.0,0.0018531230016378686
+synthetic,reach,scipy,0.0673332959995605,uniform 0.1%,2.0,0.0
+synthetic,reach,rustworkx,3.468739630003256,uniform 0.1%,2.0,0.0
+synthetic,reach,spiderpandas,0.03724809599953005,uniform 0.1%,3.0,0.0
+synthetic,reach,igraph,0.10445867999806069,uniform 0.1%,3.0,9.275242448002246
+synthetic,reach,igraph per-anchor,0.13889940900116926,uniform 0.1%,3.0,0.0
+synthetic,reach,networkit,0.42859590700027184,uniform 0.1%,3.0,0.001827331001550192
+synthetic,reach,scipy,0.17661078200035263,uniform 0.1%,3.0,0.0
+synthetic,reach,rustworkx,3.5203211439984443,uniform 0.1%,3.0,0.0
+synthetic,distance,spiderpandas,0.27894606499830843,uniform 0.1%,,0.0
+synthetic,distance,igraph,0.8390130660009163,uniform 0.1%,,9.488309426000342
+synthetic,distance,networkit,0.44544463999773143,uniform 0.1%,,0.0019277229985164013
+synthetic,distance,scipy,0.46188071300275624,uniform 0.1%,,0.0
+synthetic,distance,rustworkx,3.4653332620000583,uniform 0.1%,,0.0
+synthetic,count,spiderpandas,0.01819961399814929,uniform 0.1%,2.0,0.0
+synthetic,count,igraph,0.01798639600019669,uniform 0.1%,2.0,0.0
 synthetic,count,networkit,n/a,uniform 0.1%,2.0,0.0
+synthetic,count,scipy,n/a,uniform 0.1%,2.0,0.0
 synthetic,count,rustworkx,n/a,uniform 0.1%,2.0,0.0
-synthetic,subset,spiderpandas,0.01041563299986592,uniform 0.1%,3.0,0.0
-synthetic,subset,igraph,0.17185701999915182,uniform 0.1%,3.0,0.0
+synthetic,subset,spiderpandas,0.008669183000165503,uniform 0.1%,3.0,0.0
+synthetic,subset,igraph,0.14968477200091002,uniform 0.1%,3.0,0.0
 synthetic,subset,networkit,n/a,uniform 0.1%,3.0,0.0
+synthetic,subset,scipy,n/a,uniform 0.1%,3.0,0.0
 synthetic,subset,rustworkx,n/a,uniform 0.1%,3.0,0.0
-synthetic,reach,spiderpandas,0.042963748001056956,uniform 1.0%,2.0,0.0
-synthetic,reach,igraph,0.11607745199944475,uniform 1.0%,2.0,10.320978814001137
-synthetic,reach,igraph per-anchor,0.2070363830007409,uniform 1.0%,2.0,0.0
-synthetic,reach,networkit,0.5496572849988297,uniform 1.0%,2.0,0.03311181499884697
-synthetic,reach,rustworkx,3.8740417789995263,uniform 1.0%,2.0,0.0
-synthetic,reach,spiderpandas,0.22616744700098934,uniform 1.0%,3.0,0.0
-synthetic,reach,igraph,0.377653958999872,uniform 1.0%,3.0,9.170101918998625
-synthetic,reach,igraph per-anchor,1.6223724910014425,uniform 1.0%,3.0,0.0
-synthetic,reach,networkit,0.40699033199962287,uniform 1.0%,3.0,0.007746122999378713
-synthetic,reach,rustworkx,3.575488236001547,uniform 1.0%,3.0,0.0
-synthetic,distance,spiderpandas,0.33245647799958533,uniform 1.0%,,0.0
-synthetic,distance,igraph,0.8596653469994635,uniform 1.0%,,10.110848329000873
-synthetic,distance,networkit,0.47429216599994106,uniform 1.0%,,0.006273642999076401
-synthetic,distance,rustworkx,3.4598697860001266,uniform 1.0%,,0.0
-synthetic,count,spiderpandas,0.0545507799997722,uniform 1.0%,2.0,0.0
-synthetic,count,igraph,0.18872137099970132,uniform 1.0%,2.0,0.0
+synthetic,reach,spiderpandas,0.03669416799675673,uniform 1.0%,2.0,0.0
+synthetic,reach,igraph,0.09695854399978998,uniform 1.0%,2.0,9.677615419001086
+synthetic,reach,igraph per-anchor,0.18837976799841272,uniform 1.0%,2.0,0.0
+synthetic,reach,networkit,0.40968337999947835,uniform 1.0%,2.0,0.009338396994280629
+synthetic,reach,scipy,0.18874395999955595,uniform 1.0%,2.0,0.0
+synthetic,reach,rustworkx,3.4324399789984454,uniform 1.0%,2.0,0.0
+synthetic,reach,spiderpandas,0.19302982999943197,uniform 1.0%,3.0,0.0
+synthetic,reach,igraph,0.4040682070008188,uniform 1.0%,3.0,9.79597702600222
+synthetic,reach,igraph per-anchor,1.657750821999798,uniform 1.0%,3.0,0.0
+synthetic,reach,networkit,0.40118113800053834,uniform 1.0%,3.0,0.008576754000387155
+synthetic,reach,scipy,0.3914194450007926,uniform 1.0%,3.0,0.0
+synthetic,reach,rustworkx,3.7005508019974513,uniform 1.0%,3.0,0.0
+synthetic,distance,spiderpandas,0.32598494900230435,uniform 1.0%,,0.0
+synthetic,distance,igraph,0.7884339240008558,uniform 1.0%,,9.494936704999418
+synthetic,distance,networkit,0.4149477989994921,uniform 1.0%,,0.008249210000940366
+synthetic,distance,scipy,0.4643295650021173,uniform 1.0%,,0.0
+synthetic,distance,rustworkx,3.3333844340013457,uniform 1.0%,,0.0
+synthetic,count,spiderpandas,0.04960543899869663,uniform 1.0%,2.0,0.0
+synthetic,count,igraph,0.15107616800014512,uniform 1.0%,2.0,0.0
 synthetic,count,networkit,n/a,uniform 1.0%,2.0,0.0
+synthetic,count,scipy,n/a,uniform 1.0%,2.0,0.0
 synthetic,count,rustworkx,n/a,uniform 1.0%,2.0,0.0
-synthetic,subset,spiderpandas,0.009212045999447582,uniform 1.0%,3.0,0.0
-synthetic,subset,igraph,0.1356104749993392,uniform 1.0%,3.0,0.0
+synthetic,subset,spiderpandas,0.009184436999930767,uniform 1.0%,3.0,0.0
+synthetic,subset,igraph,0.11997118500221404,uniform 1.0%,3.0,0.0
 synthetic,subset,networkit,n/a,uniform 1.0%,3.0,0.0
+synthetic,subset,scipy,n/a,uniform 1.0%,3.0,0.0
 synthetic,subset,rustworkx,n/a,uniform 1.0%,3.0,0.0
-synthetic,reach,spiderpandas,0.04468934099895705,hubs 0.1%,2.0,0.0
-synthetic,reach,igraph,0.14558774800025276,hubs 0.1%,2.0,9.897977729999184
-synthetic,reach,igraph per-anchor,0.21474991499962925,hubs 0.1%,2.0,0.0
-synthetic,reach,networkit,0.5245737000004738,hubs 0.1%,2.0,0.0032814499991218327
-synthetic,reach,rustworkx,3.7364433410002675,hubs 0.1%,2.0,0.0
-synthetic,reach,spiderpandas,0.2348179729997355,hubs 0.1%,3.0,0.0
-synthetic,reach,igraph,0.51521482499993,hubs 0.1%,3.0,9.472627507000652
-synthetic,reach,igraph per-anchor,2.0389740459995664,hubs 0.1%,3.0,0.0
-synthetic,reach,networkit,0.5031377870000142,hubs 0.1%,3.0,0.0018249139975523576
-synthetic,reach,rustworkx,3.6257191709992185,hubs 0.1%,3.0,0.0
-synthetic,distance,spiderpandas,0.35374776699973154,hubs 0.1%,,0.0
-synthetic,distance,igraph,0.9003044460005185,hubs 0.1%,,9.730420734998916
-synthetic,distance,networkit,0.5495713440013787,hubs 0.1%,,0.002582913999503944
-synthetic,distance,rustworkx,3.743523481000011,hubs 0.1%,,0.0
-synthetic,count,spiderpandas,0.07583933300156787,hubs 0.1%,2.0,0.0
-synthetic,count,igraph,0.2619252790009341,hubs 0.1%,2.0,0.0
+synthetic,reach,spiderpandas,0.04671899200184271,hubs 0.1%,2.0,0.0
+synthetic,reach,igraph,0.12975612800073577,hubs 0.1%,2.0,9.169678258000204
+synthetic,reach,igraph per-anchor,0.21223689599719364,hubs 0.1%,2.0,0.0
+synthetic,reach,networkit,0.39463823400001274,hubs 0.1%,2.0,0.001734805995511124
+synthetic,reach,scipy,0.2542651450021367,hubs 0.1%,2.0,0.0
+synthetic,reach,rustworkx,2.348859329998959,hubs 0.1%,2.0,0.0
+synthetic,reach,spiderpandas,0.11248486800104729,hubs 0.1%,3.0,0.0
+synthetic,reach,igraph,0.3708080260003044,hubs 0.1%,3.0,8.06496578199949
+synthetic,reach,igraph per-anchor,1.5721436489984626,hubs 0.1%,3.0,0.0
+synthetic,reach,networkit,0.3980131030002667,hubs 0.1%,3.0,0.001883540000562789
+synthetic,reach,scipy,0.4174136340006953,hubs 0.1%,3.0,0.0
+synthetic,reach,rustworkx,2.859212897998077,hubs 0.1%,3.0,0.0
+synthetic,distance,spiderpandas,0.26714642599836225,hubs 0.1%,,0.0
+synthetic,distance,igraph,0.6367961329997343,hubs 0.1%,,8.425960612999916
+synthetic,distance,networkit,0.45381253300001845,hubs 0.1%,,0.0021192669992160518
+synthetic,distance,scipy,0.4985993740010599,hubs 0.1%,,0.0
+synthetic,distance,rustworkx,3.4947026830013783,hubs 0.1%,,0.0
+synthetic,count,spiderpandas,0.06685041200034902,hubs 0.1%,2.0,0.0
+synthetic,count,igraph,0.20706188600161113,hubs 0.1%,2.0,0.0
 synthetic,count,networkit,n/a,hubs 0.1%,2.0,0.0
+synthetic,count,scipy,n/a,hubs 0.1%,2.0,0.0
 synthetic,count,rustworkx,n/a,hubs 0.1%,2.0,0.0
-synthetic,subset,spiderpandas,0.009419972000614507,hubs 0.1%,3.0,0.0
-synthetic,subset,igraph,0.1583380340016447,hubs 0.1%,3.0,0.0
+synthetic,subset,spiderpandas,0.010521878000872675,hubs 0.1%,3.0,0.0
+synthetic,subset,igraph,0.12353310599792167,hubs 0.1%,3.0,0.0
 synthetic,subset,networkit,n/a,hubs 0.1%,3.0,0.0
+synthetic,subset,scipy,n/a,hubs 0.1%,3.0,0.0
 synthetic,subset,rustworkx,n/a,hubs 0.1%,3.0,0.0
