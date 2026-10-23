@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Elliptic case study (`benchmarks/case_study_elliptic.py`,
+  `docs/case_study_elliptic.md`): with half the labels known, hop features
+  raise illicit-transaction PR-AUC from 0.788 to 0.844 on all features, and
+  improve PR-AUC in all 30 seeded runs across 25-75% known labels.
 - Library comparison (`benchmarks/bench_libraries.py`, `docs/benchmarks.md`)
   against igraph, networkit, rustworkx and NetworkX, each through its fastest
   available route, single-threaded, with every answer checked for agreement

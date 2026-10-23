@@ -136,6 +136,11 @@ and about 15x faster when asking about a subset of nodes. On a 1M-edge graph,
 NetworkX is 3-13x slower on counts, 21-65x on reach and 106-340x on subsets. Methodology, every table, and the cases where spiderpandas loses are in
 [`docs/benchmarks.md`](docs/benchmarks.md).
 
+On the Elliptic Bitcoin dataset, adding 28 hop features built from known
+labels raises an illicit-transaction model's PR-AUC from 0.788 to 0.844 when
+half the labels are known, and the features take under a second to compute;
+see [`docs/case_study_elliptic.md`](docs/case_study_elliptic.md).
+
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics

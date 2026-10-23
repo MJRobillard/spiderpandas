@@ -57,6 +57,7 @@ bench = [
     "networkit>=11",
     "networkx>=3.2",
     "rustworkx>=0.15",
+    "scikit-learn>=1.4",
 ]
 
 [tool.hatch.version]
