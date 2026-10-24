@@ -7,10 +7,13 @@ an anchor?", on real topology:
 dataset         anchors                                       candidates   direction
 ==============  ============================================  ===========  ==========
 Higgs Twitter   0.1% and 1% of users, uniform; 0.1% hubs      1,000 users  out
+LiveJournal     as Higgs, plus 0.1% clustered                 1,000 users  out
 Elliptic        transactions labeled illicit                  1,000        out
 GEM + GLEIF     sanctioned entities; state-owned enterprises  GEM energy   both
                                                               companies
 ACTIVSg grids   0.1% and 1% of buses                          1,000; all   both
+ISCAS circuits  0.1% and 1% of gates                          outputs and  out
+                                                              flip-flops
 ==============  ============================================  ===========  ==========
 
 Every competitor uses its fastest route, including answering for every node and
@@ -25,6 +28,9 @@ Data, each optional (a dataset runs when its files are given):
   from Network Repository (https://networkrepository.com/soc-twitter-higgs.php),
   a mirror of SNAP's ``higgs-social_network``. Without the activity file the
   anchors are sampled, not the real early spreaders.
+- ``--livejournal``: SNAP's ``soc-LiveJournal1.txt.gz``
+  (https://snap.stanford.edu/data/soc-LiveJournal1.html), 4.8M users and 69M
+  directed friendships.
 - ``--elliptic``: the Elliptic Bitcoin dataset directory (Kaggle).
 - ``--gleif`` and ``--opensanctions``: GLEIF Level 1 and Level 2 Golden Copy
   CSVs (https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest),
@@ -34,6 +40,13 @@ Data, each optional (a dataset runs when its files are given):
   data is free for non-commercial use only.
 - ``--activsg``: MATPOWER case files of the ACTIVSg synthetic grids, from
   MATPOWER's ``data/`` directory.
+- ``--iscas``: ISCAS'85 and '89 gate-level netlists in ``.bench`` format, from
+  ``ISCAS.7z`` at https://ddd.fit.cvut.cz/www/prj/Benchmarks/. Edges point from
+  each gate to its fan-ins, so the question is which observation points a
+  sampled gate drives within k gate levels. It also reads binary AIGER files,
+  such as the EPFL suite's ten-million-gate circuits (CC BY 4.0,
+  https://zenodo.org/records/2572934), and ITC'99's ``.bench`` netlists
+  (``ITC99.7z`` at the same CVUT page).
 
 Usage::
 
@@ -53,6 +66,7 @@ os.environ.setdefault("RAYON_NUM_THREADS", "1")
 
 import argparse  # noqa: E402
 import csv  # noqa: E402
+import functools  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
 import time  # noqa: E402
@@ -101,11 +115,14 @@ def directed_routes(libs: Libraries, g: spd.Graph, anchors, pos, k, comps, ancho
             *libs.networkit_distance(anchors)
         ),
         "scipy dijkstra, depth-limited": lambda: libs.scipy_distance(anchors, limit=k)[pos] >= 0,
-        "scipy per-candidate dijkstra": lambda: scipy_per_candidate(g.out_csr, anchors, pos, k),
         "rustworkx BFS layers": lambda: (lambda d: (d[pos] >= 0) & (d[pos] <= k))(
             layers_to_distance(libs.rustworkx_layers(anchors), n)
         ),
     }
+    if n <= 1_000_000:  # each chunk of searches returns a dense chunk-by-n distance matrix
+        routes["scipy per-candidate dijkstra"] = lambda: scipy_per_candidate(
+            g.out_csr, anchors, pos, k
+        )
     if anchors.sum() <= 5_000:
         routes["igraph per-anchor union"] = lambda: libs.igraph_reach_per_anchor(anchors, k)[pos]
     if libs.nxr is not None:
@@ -237,8 +254,17 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
     for anchor_label, anchors in anchor_sets.items():
         anchored = np.zeros(sizes.size, dtype=bool)
         anchored[comps[anchors]] = True
+        anchor_ids = g.ids[anchors]
+        start = time.perf_counter()
+        prepared = g.prepare_anchors(anchor_ids, direction=direction)
+        prepare_s = time.perf_counter() - start
+        rows.append(
+            {"dataset": name, "workload": "one-off", "anchors": anchor_label}
+            | {"route": "spiderpandas prepare_anchors", "query_s": prepare_s}
+        )
         for cand_label, cand in candidate_sets.items():
             pos = np.flatnonzero(cand).astype(np.int64)
+            cand_ids = g.ids[pos]
             for k in ks:
 
                 def query():
@@ -271,6 +297,11 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
                         "isolated": plan.n_isolated,
                     }
                 )
+                answer, t_prep, _ = best(
+                    lambda k=k, c=cand_ids: prepared.has_within(k, candidates=c), args.repeat
+                )
+                assert np.array_equal(answer.to_numpy(), truth), "spiderpandas prepared"
+                rows.append(base | {"route": "spiderpandas prepared", "query_s": t_prep})
                 timings = {}
                 for route, fn in routes.items():
                     out, q, setup = best(fn, args.repeat)
@@ -280,17 +311,26 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
                 fastest = min(timings, key=timings.get)
                 print(
                     f"  {anchor_label} ({int(anchors.sum()):,}), "
-                    f"{cand_label} ({len(pos):,}), k={k}: "
-                    f"spiderpandas {t_spd * 1e3:.2f} ms; fastest other {fastest} "
-                    f"{timings[fastest] * 1e3:.2f} ms -> {timings[fastest] / t_spd:.2f}x",
+                    f"{cand_label} ({len(pos):,}), k={k}: exposed {int(truth.sum())}; "
+                    f"spiderpandas {t_spd * 1e3:.2f} ms, prepared {t_prep * 1e3:.2f} ms "
+                    f"(after {prepare_s * 1e3:.1f} ms once); fastest other {fastest} "
+                    f"{timings[fastest] * 1e3:.2f} ms -> {timings[fastest] / t_spd:.2f}x, "
+                    f"prepared {timings[fastest] / t_prep:.2f}x",
                     flush=True,
                 )
 
 
-def higgs(path: Path, args, rows) -> None:
-    edges = pd.read_csv(path, sep=r"\s+", header=None, names=["src", "dst"], dtype=np.int64)
+def edge_list_graph(path: Path) -> spd.Graph:
+    """A whitespace-separated integer edge list, ``#`` comments allowed, self-loops dropped."""
+    edges = pd.read_csv(
+        path, sep=r"\s+", header=None, names=["src", "dst"], dtype=np.int64, comment="#"
+    )
     edges = edges[edges.src != edges.dst]
-    g = spd.Graph.from_pandas(edges, pd.DataFrame({"id": np.arange(edges.values.max() + 1)}))
+    return spd.Graph.from_pandas(edges, pd.DataFrame({"id": np.arange(edges.values.max() + 1)}))
+
+
+def higgs(path: Path, args, rows) -> None:
+    g = edge_list_graph(path)
     rng = np.random.default_rng(args.seed)
     cand = np.zeros(g.n_nodes, dtype=bool)
     cand[rng.choice(g.n_nodes, 1_000, replace=False)] = True
@@ -299,6 +339,26 @@ def higgs(path: Path, args, rows) -> None:
         for scheme, share in (("uniform", 0.001), ("uniform", 0.01), ("hubs", 0.001))
     }
     measure("higgs", g, anchor_sets, {"random": cand}, (2, 3), directed=True, args=args, rows=rows)
+
+
+def livejournal(path: Path, args, rows) -> None:
+    """SNAP's LiveJournal friendships, with a clustered anchor set as the low-exposure case."""
+    g = edge_list_graph(path)
+    rng = np.random.default_rng(args.seed)
+    cand = np.zeros(g.n_nodes, dtype=bool)
+    cand[rng.choice(g.n_nodes, 1_000, replace=False)] = True
+    anchor_sets = {
+        f"{scheme} {share:.1%}": choose_anchors(g, scheme, int(share * g.n_nodes), rng)
+        for scheme, share in (
+            ("uniform", 0.001),
+            ("uniform", 0.01),
+            ("hubs", 0.001),
+            ("clustered", 0.001),
+        )
+    }
+    measure(
+        "livejournal", g, anchor_sets, {"random": cand}, (2, 3), directed=True, args=args, rows=rows
+    )
 
 
 def elliptic(path: Path, args, rows) -> None:
@@ -427,13 +487,142 @@ def grids(paths: list[Path], args, rows) -> None:
         measure(path.stem, g, anchors, candidates, (2, 4, 8), directed=False, args=args, rows=rows)
 
 
+def bench_netlist(path: Path) -> tuple[spd.Graph, np.ndarray]:
+    """Gates of an ISCAS ``.bench`` netlist, with an edge from each gate to each of its fan-ins.
+
+    Out-hops walk a signal's fan-in cone, so a node reaches an anchor within k
+    out-hops when the anchor drives it through at most k gates. Flip-flops keep
+    their edges, so sequential circuits have cycles. Also returns the
+    observation points: primary outputs and flip-flops (scan-observable).
+    """
+    ids: dict[str, int] = {}
+    src, dst, observed = [], [], []
+    for line in path.read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        if m := re.fullmatch(r"(INPUT|OUTPUT)\((\S+)\)", line):
+            node = ids.setdefault(m.group(2), len(ids))
+            if m.group(1) == "OUTPUT":
+                observed.append(node)
+            continue
+        out, op, fanins = re.fullmatch(r"(\S+)\s*=\s*(\w+)\((.*)\)", line).groups()
+        node = ids.setdefault(out, len(ids))
+        if op.upper() == "DFF":
+            observed.append(node)
+        for name in fanins.split(","):
+            src.append(node)
+            dst.append(ids.setdefault(name.strip(), len(ids)))
+    g = spd.Graph.from_pandas(
+        pd.DataFrame({"src": src, "dst": dst}), pd.DataFrame({"id": np.arange(len(ids))})
+    )
+    mask = np.zeros(len(ids), dtype=bool)
+    mask[observed] = True
+    return g, mask
+
+
+@functools.cache
+def aiger_decoder() -> Callable[..., int]:
+    """The compiled AIGER fan-in decoder, ``(buf, pos, first, n_ands, out) -> end``."""
+    from numba import njit
+
+    @njit(cache=True)
+    def fanins(buf, pos, first, n_ands, out):
+        # Each AND stores lhs - rhs0 and rhs0 - rhs1 as 7-bit little-endian varints.
+        for i in range(n_ands):
+            lhs = 2 * (first + i)
+            rhs = lhs
+            for j in range(2):
+                delta, shift = 0, 0
+                while True:
+                    b = buf[pos]
+                    pos += 1
+                    delta |= np.int64(b & 0x7F) << shift
+                    if b < 0x80:
+                        break
+                    shift += 7
+                rhs -= delta
+                out[2 * i + j] = rhs >> 1
+        return pos
+
+    return fanins
+
+
+def aiger_netlist(
+    path: Path, timings: dict[str, float] | None = None
+) -> tuple[spd.Graph, np.ndarray]:
+    """A binary AIGER (``.aig``) and-inverter graph, laid out as :func:`bench_netlist`.
+
+    Variable v is node v - 1; edges to the constant are dropped. Inverters live
+    on the edges in AIGER, so a gate level is one AND. `timings`, when given,
+    receives the seconds spent reading, decoding and building the graph.
+    """
+    fanins = aiger_decoder()
+    start = time.perf_counter()
+    data = path.read_bytes()
+    buf = np.frombuffer(data, dtype=np.uint8)
+    lines, pos = [], 0
+    header = None
+    while header is None or len(lines) < header[2] + header[3]:
+        end = data.index(b"\n", pos)
+        text = data[pos:end].decode()
+        pos = end + 1
+        if header is None:
+            kind, *counts = text.split()
+            assert kind == "aig", f"{path} is not binary AIGER"
+            header = list(map(int, counts))  # M I L O A
+        else:
+            lines.append(int(text.split()[0]))
+    n_vars, n_inputs, n_latches, _, n_ands = header
+    latch_next, output_lits = lines[:n_latches], lines[n_latches:]
+    read_s = time.perf_counter() - start
+    start = time.perf_counter()
+    var = np.empty(2 * n_ands, dtype=np.int64)
+    fanins(buf, pos, n_inputs + n_latches + 1, n_ands, var)
+    gate = np.repeat(np.arange(n_inputs + n_latches + 1, n_vars + 1, dtype=np.int64), 2)
+    latch = np.arange(n_inputs + 1, n_inputs + n_latches + 1, dtype=np.int64)
+    src = np.concatenate([gate, latch])
+    dst = np.concatenate([var, np.asarray(latch_next, dtype=np.int64) >> 1])
+    keep = dst > 0
+    edges = pd.DataFrame({"src": src[keep] - 1, "dst": dst[keep] - 1})
+    decode_s = time.perf_counter() - start
+    start = time.perf_counter()
+    g = spd.Graph.from_pandas(edges, pd.DataFrame({"id": np.arange(n_vars)}))
+    if timings is not None:
+        timings.update(read=read_s, decode=decode_s, build=time.perf_counter() - start)
+    observed = np.zeros(n_vars, dtype=bool)
+    outs = np.asarray(output_lits, dtype=np.int64) >> 1
+    observed[outs[outs > 0] - 1] = True
+    observed[latch - 1] = True
+    return g, observed
+
+
+def iscas(paths: list[Path], args, rows) -> None:
+    for path in paths:
+        g, observed = aiger_netlist(path) if path.suffix == ".aig" else bench_netlist(path)
+        rng = np.random.default_rng(args.seed)
+        anchors = {}
+        for share in (0.001, 0.01):
+            mask = np.zeros(g.n_nodes, dtype=bool)
+            mask[rng.choice(g.n_nodes, max(1, int(share * g.n_nodes)), replace=False)] = True
+            anchors[f"uniform {share:.1%}"] = mask
+        some = np.zeros(g.n_nodes, dtype=bool)
+        some[rng.choice(g.n_nodes, min(1_000, g.n_nodes), replace=False)] = True
+        candidates = {"outputs and flip-flops": observed, "random": some}
+        measure(path.stem, g, anchors, candidates, (2, 4, 8), directed=True, args=args, rows=rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--higgs", type=Path, help="soc-twitter-higgs.edges")
+    parser.add_argument("--livejournal", type=Path, help="SNAP soc-LiveJournal1.txt.gz")
     parser.add_argument("--elliptic", type=Path, help="Elliptic dataset directory")
     parser.add_argument("--gleif", type=Path, help="directory with the GLEIF Golden Copy CSVs")
     parser.add_argument("--opensanctions", type=Path, help="directory with OpenSanctions files")
     parser.add_argument("--activsg", type=Path, nargs="*", default=[], help="MATPOWER case files")
+    parser.add_argument(
+        "--iscas", type=Path, nargs="*", default=[], help="ISCAS .bench or AIGER .aig netlists"
+    )
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--networkx-max-edges", type=int, default=6_000_000)
     parser.add_argument("--seed", type=int, default=0)
@@ -450,16 +639,21 @@ def main() -> None:
     for direction in ("out", "both"):
         warm.has_within([True, False, False], 2, direction=direction)
         warm.has_within([True, False, False], 2, direction=direction, strategy="bidirectional")
+        warm.prepare_anchors(warm.ids[:1], direction=direction).has_within(2)
 
     rows: list[dict[str, Any]] = []
     if args.higgs:
         higgs(args.higgs, args, rows)
+    if args.livejournal:
+        livejournal(args.livejournal, args, rows)
     if args.elliptic:
         elliptic(args.elliptic, args, rows)
     if args.gleif:
         ownership(args.gleif, args.opensanctions, args, rows)
     if args.activsg:
         grids(args.activsg, args, rows)
+    if args.iscas:
+        iscas(args.iscas, args, rows)
     if args.csv:
         pd.DataFrame(rows).to_csv(args.csv, index=False)
 

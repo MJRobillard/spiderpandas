@@ -113,9 +113,17 @@ class TestDistanceTo:
             spd.cls(in_trouble=True),
             family.nodes.in_trouble,
             family.nodes.in_trouble.to_numpy(),
+            family.members("in_trouble"),
         ]
         results = [family.distance_to(f).tolist() for f in forms]
         assert all(r == results[0] for r in results)
+
+    def test_candidate_ids_answer_in_the_given_order(self, family):
+        everyone = family.has_within("in_trouble", 2)
+        asked = pd.Index(family.ids[::-1][:3])
+        within = family.has_within(family.members("in_trouble"), 2, candidates=asked)
+        assert within.index.equals(asked)
+        assert within.tolist() == everyone[asked].tolist()
 
     @pytest.mark.parametrize("bad", [-1, 1.5, True, "2"])
     def test_invalid_max_hops(self, family, bad):

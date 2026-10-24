@@ -7,7 +7,7 @@ import math
 from collections.abc import Hashable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from functools import cached_property
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -20,6 +20,9 @@ from spiderpandas._engines import UNREACHED, SearchResult, Workspace, get_engine
 from spiderpandas._planner import AnchorSearch, Option, QueryPlan, Replan, _growth, plan_query
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
+
+if TYPE_CHECKING:
+    from spiderpandas.prepared import PreparedAnchors
 
 __all__ = ["Graph"]
 
@@ -277,12 +280,15 @@ class Graph:
 
         Parameters
         ----------
-        selection : str, ClassSpec, boolean Series or boolean array-like
+        selection : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to select. A string is evaluated against :attr:`nodes`
             with :meth:`pandas.DataFrame.eval`, so ``"is_fraud"`` and
-            ``"risk == 'high' and age > 30"`` both work. A boolean Series must
-            be indexed by node id; an array is taken positionally, in
-            :attr:`ids` order. Missing values never select a node.
+            ``"risk == 'high' and age > 30"`` both work. An Index holds node
+            ids, such as one this method returned; hop queries look them up
+            without a pass over the graph, so on large graphs it is the
+            fastest way to name a few nodes. A boolean Series must be indexed
+            by node id; an array is taken positionally, in :attr:`ids` order.
+            Missing values never select a node.
 
         Returns
         -------
@@ -312,7 +318,7 @@ class Graph:
 
         Parameters
         ----------
-        selection : str, ClassSpec, boolean Series or boolean array-like
+        selection : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to sum over; see :meth:`members`.
         direction : {"in", "out"}, default "in"
             Sum in-degrees (a backward hop) or out-degrees (a forward hop).
@@ -332,7 +338,7 @@ class Graph:
 
         Parameters
         ----------
-        selection : str, ClassSpec, boolean Series or boolean array-like
+        selection : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to describe; see :meth:`members`.
 
         Returns
@@ -360,6 +366,10 @@ class Graph:
             if selection.shape != (self.n_nodes,):
                 raise ValueError(f"mask must have shape ({self.n_nodes},), got {selection.shape}")
             return selection
+        if isinstance(selection, pd.Index):
+            mask = np.zeros(self.n_nodes, dtype=bool)
+            mask[self._id_positions(selection)] = True
+            return mask
         if (
             isinstance(selection, pd.Series)
             and selection.dtype == np.bool_
@@ -411,13 +421,13 @@ class Graph:
 
         Parameters
         ----------
-        anchors : str, ClassSpec, boolean Series or boolean array-like
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to measure distance to; see :meth:`members`. Anchors
             are at distance 0.
         max_hops : int, optional
             Search at most this many hops; nodes farther away are reported
             as missing. ``None`` searches the whole graph.
-        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+        candidates : str, ClassSpec, Index, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
             indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
@@ -497,12 +507,12 @@ class Graph:
 
         Parameters
         ----------
-        anchors : str, ClassSpec, boolean Series or boolean array-like
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to look for; see :meth:`members`. An anchor is within
             0 hops of itself.
         k : int
             Largest number of hops allowed.
-        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+        candidates : str, ClassSpec, Index, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
             indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
@@ -559,6 +569,45 @@ class Graph:
         result.attrs["plan"] = plan
         return result
 
+    def prepare_anchors(
+        self, anchors: Selection, *, direction: SearchDirection = "out"
+    ) -> PreparedAnchors:
+        """Prepare an anchor set for many :meth:`has_within` queries.
+
+        Workloads often hold the anchors fixed, such as a sanctions list or a
+        set of flagged accounts, while the candidates change from query to
+        query. Preparing the anchors does the work that depends only on them
+        once, so each query costs time in its candidates rather than in the
+        anchors.
+
+        Parameters
+        ----------
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
+            The nodes to look for; see :meth:`members`.
+        direction : {"out", "in", "both"}, default "out"
+            Which paths count; see :meth:`has_within`.
+
+        Returns
+        -------
+        PreparedAnchors
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": ["Francis", "Reese", "Malcolm"],
+        ...                       "dst": ["Reese", "Malcolm", "Dewey"]})
+        >>> g = spd.Graph.from_pandas(edges)
+        >>> trouble = g.prepare_anchors(pd.Index(["Dewey"]))
+        >>> trouble.has_within(2, candidates=pd.Index(["Francis", "Reese"])).tolist()
+        [False, True]
+        """
+        from spiderpandas.prepared import PreparedAnchors
+
+        if direction not in _REVERSED:
+            raise ValueError(f"direction must be 'out', 'in' or 'both', got {direction!r}")
+        return PreparedAnchors(self, anchors, direction)
+
     def count_within(
         self,
         anchors: Selection,
@@ -579,11 +628,11 @@ class Graph:
 
         Parameters
         ----------
-        anchors : str, ClassSpec, boolean Series or boolean array-like
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to count; see :meth:`members`. An anchor counts itself.
         k : int
             Largest number of hops allowed.
-        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+        candidates : str, ClassSpec, Index, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
             indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
@@ -646,11 +695,11 @@ class Graph:
 
         Parameters
         ----------
-        anchors : str, ClassSpec, boolean Series or boolean array-like
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes walks must end at; see :meth:`members`.
         k : int
             Exact walk length. ``k = 0`` marks the anchors themselves.
-        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+        candidates : str, ClassSpec, Index, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
             indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
@@ -708,7 +757,7 @@ class Graph:
 
         Parameters
         ----------
-        sources, targets : str, ClassSpec, boolean Series or boolean array-like
+        sources, targets : str, ClassSpec, Index, boolean Series or boolean array-like
             Where walks start and end; see :meth:`members`.
         max_hops : int, optional
             Largest walk length allowed. ``None`` allows any length.
@@ -791,7 +840,7 @@ class Graph:
 
         Parameters
         ----------
-        anchors : str, ClassSpec, boolean Series or boolean array-like
+        anchors : str, ClassSpec, Index, boolean Series or boolean array-like
             The nodes to search for; see :meth:`members`.
         k : int, optional
             Hop limit: `k` of :meth:`has_within` and :meth:`count_within`, or
@@ -800,7 +849,7 @@ class Graph:
             Query to plan. Defaults to ``"has_within"`` when `k` is given and
             ``"distance_to"`` otherwise. Exact distances and counts rule out
             bidirectional search, which only settles reach.
-        candidates : str, ClassSpec, boolean Series or boolean array-like, optional
+        candidates : str, ClassSpec, Index, boolean Series or boolean array-like, optional
             Only answer for these nodes; see :meth:`members`. The result is
             indexed by their ids. ``None`` answers for every node.
         direction : {"out", "in", "both"}, default "out"
@@ -844,23 +893,37 @@ class Graph:
             _check_hops(k, "k")
         if query is None:
             query = "has_within" if k is not None else "distance_to"
-        anchor_mask = self._mask(anchors)
+        anchor_positions = self._positions(anchors)
         positions = self._candidate_positions(candidates)
         if query == "count_within":
-            return self._plan(anchor_mask, positions, k, direction, strategy, engine, query)
-        live, inputs = self._reach_inputs(np.flatnonzero(anchor_mask), positions, direction)
+            return self._plan(anchor_positions, positions, k, direction, strategy, engine, query)
+        live, inputs = self._reach_inputs(anchor_positions, positions, direction)
         return self._plan(
-            anchor_mask, positions[live], k, direction, strategy, engine, query, inputs
+            anchor_positions, positions[live], k, direction, strategy, engine, query, inputs
         )
 
     def _candidate_positions(self, candidates: Selection | None) -> npt.NDArray[np.int64]:
         if candidates is None:
             return np.arange(self.n_nodes, dtype=np.int64)
-        return np.flatnonzero(self._mask(candidates)).astype(np.int64)
+        return self._positions(candidates)
+
+    def _positions(self, selection: Selection) -> npt.NDArray[np.int64]:
+        """Positions of the selected nodes: in the given order for an Index, else in ids order."""
+        if isinstance(selection, pd.Index):
+            return self._id_positions(selection)
+        return np.flatnonzero(self._mask(selection)).astype(np.int64)
+
+    def _id_positions(self, ids: pd.Index) -> npt.NDArray[np.int64]:
+        # A lookup costs time in the number of ids; a mask costs a pass over every node.
+        positions = self.ids.get_indexer(ids)
+        if (positions < 0).any():
+            missing = list(ids[positions < 0][:_MAX_REPORTED])
+            raise KeyError(f"not node ids: {missing}")
+        return positions.astype(np.int64, copy=False)
 
     def _plan(
         self,
-        anchor_mask: npt.NDArray[np.bool_],
+        anchor_positions: npt.NDArray[np.integer],
         positions: npt.NDArray[np.int64],
         max_hops: int | None,
         direction: SearchDirection,
@@ -877,7 +940,7 @@ class Graph:
             direction=direction,
             engine=get_engine(engine or get_option("compute.engine")).name,
             strategy=strategy,
-            **(inputs or self._plan_inputs(np.flatnonzero(anchor_mask), positions, direction)),
+            **(inputs or self._plan_inputs(anchor_positions, positions, direction)),
         )
 
     def _plan_inputs(
@@ -914,6 +977,9 @@ class Graph:
     ) -> npt.NDArray[np.bool_]:
         """Whether each weakly connected component holds an anchor."""
         anchored = np.zeros(self._n_components, dtype=bool)
+        if self._n_components == 1:  # no need to look each anchor up
+            anchored[0] = len(anchor_positions) > 0
+            return anchored
         anchored[self._components[anchor_positions]] = True
         return anchored
 
@@ -963,13 +1029,12 @@ class Graph:
         engine: str | None,
         query: str,
     ) -> tuple[npt.NDArray[np.int64], pd.Index, QueryPlan]:
-        anchor_mask = self._mask(anchors)
-        anchor_positions = np.flatnonzero(anchor_mask)
+        anchor_positions = self._positions(anchors)
         positions = self._candidate_positions(candidates)
         live, inputs = self._reach_inputs(anchor_positions, positions, direction)
         searched = positions[live]
         plan = self._plan(
-            anchor_mask, searched, max_hops, direction, strategy, engine, query, inputs
+            anchor_positions, searched, max_hops, direction, strategy, engine, query, inputs
         )
         distance = np.full(len(positions), UNREACHED, dtype=np.int64)
         if not len(searched):
@@ -1220,7 +1285,13 @@ class Graph:
         positions = self._candidate_positions(candidates)
         hop_limits = np.array(sorted(limits), dtype=np.int64)
         plan = self._plan(
-            anchor_mask, positions, int(hop_limits[-1]), direction, strategy, engine, "count_within"
+            np.flatnonzero(anchor_mask),
+            positions,
+            int(hop_limits[-1]),
+            direction,
+            strategy,
+            engine,
+            "count_within",
         )
         kernels = get_engine(plan.engine)
         backward, forward = self._adjacencies(direction)

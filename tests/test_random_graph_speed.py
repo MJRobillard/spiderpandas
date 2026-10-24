@@ -5,6 +5,7 @@ anchor placements, at 1M nodes / 10M edges.
 * three anchor placements: ``uniform``, ``hubs`` (degree-proportional) and ``clustered``
   (a BFS ball around a random node, the worst case for "the rare class is spread out");
 * several random seeds per cell, with the speedup reported as median [min-max];
+  each cell's speedups are also printed as it finishes;
 * only each library's best route is kept. The subset workload is compared with
   per-candidate searches (igraph, scipy) and with whole-graph reach followed by a slice
   of the candidates, so the baseline is the fastest thing a user could write.
@@ -141,6 +142,19 @@ def measure(g, libs, forward, anchors, candidates, cell) -> list[dict]:
     return rows
 
 
+def cell_speedups(rows: list[dict]) -> str:
+    """One cell's speedup per workload against its fastest competitor, for the progress log."""
+    parts = []
+    for workload, group in pd.DataFrame(rows).groupby("workload", sort=False):
+        spd_ms = group.loc[group["library"] == "spiderpandas", "ms"].iloc[0]
+        best = group[group["library"] != "spiderpandas"].nsmallest(1, "ms").iloc[0]
+        parts.append(
+            f"{workload} {best['ms'] / spd_ms:.1f}x "
+            f"({spd_ms:.1f} ms vs {best['library']} {best['ms']:.1f} ms)"
+        )
+    return "; ".join(parts)
+
+
 def summarize(table: pd.DataFrame) -> pd.DataFrame:
     keys = ["shape", "placement", "prevalence", "seed", "workload"]
     spd_ms = table[table["library"] == "spiderpandas"].set_index(keys)["ms"]
@@ -192,9 +206,13 @@ def test_speed_against_best_competitor(capsys):
                         "prevalence": f"{p:.1%}",
                         "seed": seed,
                     }
-                    rows += measure(g, libs, forward, anchors, candidates, cell)
+                    cell_rows = measure(g, libs, forward, anchors, candidates, cell)
+                    rows += cell_rows
                     with capsys.disabled():
-                        print(f"done {shape} {placement} {p:.1%} seed {seed}", flush=True)
+                        print(
+                            f"{shape} {placement} {p:.1%} seed {seed}: {cell_speedups(cell_rows)}",
+                            flush=True,
+                        )
 
     summary = summarize(pd.DataFrame(rows))
     with capsys.disabled():

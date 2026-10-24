@@ -5,6 +5,7 @@ from spiderpandas._engines import available_engines
 from spiderpandas._planner import QueryPlan
 from spiderpandas.classes import ClassSpec, cls
 from spiderpandas.graph import Graph
+from spiderpandas.prepared import PreparedAnchors
 from spiderpandas.stats import GraphStats
 
 __version__ = "0.0.1"
@@ -13,6 +14,7 @@ __all__ = [
     "ClassSpec",
     "Graph",
     "GraphStats",
+    "PreparedAnchors",
     "QueryPlan",
     "__version__",
     "available_engines",
