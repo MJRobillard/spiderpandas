@@ -59,6 +59,20 @@ bench = [
     "rustworkx>=0.15",
     "scikit-learn>=1.4",
 ]
+gnn = [
+    "scikit-learn>=1.4",
+    "torch>=2.4",
+    "torch-geometric>=2.6",
+]
+
+# CPU builds of torch: the GNN case study does not need CUDA wheels.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.hatch.version]
 path = "src/spiderpandas/__init__.py"
@@ -127,4 +141,5 @@ known-first-party = [
     "bench_direction",
     "bench_libraries",
     "bench_planner",
+    "case_study_elliptic",
 ]
