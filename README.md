@@ -143,8 +143,8 @@ see [`docs/case_study_elliptic.md`](docs/case_study_elliptic.md).
 
 ### Benchmark quickstart
 
-To compare spiderpandas against igraph, networkit, rustworkx and NetworkX on
-SNAP's LiveJournal graph (4.8M users, 69M edges), clone the repository and run:
+To compare spiderpandas against igraph and scipy on SNAP's LiveJournal graph
+(4.8M users, 69M edges), clone the repository and run:
 
 ```bash
 uv sync --extra fast --group bench
@@ -163,8 +163,11 @@ uv run python benchmarks/bench_libraries.py --no-synthetic \
     --edge-list data/livejournal/soc-LiveJournal1.txt.gz
 ```
 
-Every competitor's answers are checked against spiderpandas'. NetworkX is
-skipped on graphs over 6M edges; raise `--networkx-max-edges` to include it.
+Every competitor's answers are checked against spiderpandas'. Both scripts
+compare against igraph and scipy by default. Pick others with `--libraries`
+(for example `--libraries igraph networkit`), or use `--libraries all` to add
+networkit, rustworkx and NetworkX. NetworkX is skipped on graphs over 6M edges;
+raise `--networkx-max-edges` to include it.
 `bench_real_graphs.py` also takes `--higgs`, `--elliptic`, `--activsg` and
 other real datasets (see its docstring for where to download each), and
 `bench_libraries.py` with no arguments runs a 10M-edge synthetic graph.

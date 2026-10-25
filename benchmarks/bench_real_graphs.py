@@ -20,7 +20,9 @@ Every competitor uses its fastest route, including answering for every node and
 slicing the candidates out, and every answer must equal spiderpandas'. Graph
 builds and component labeling are one-off costs, reported separately; queries
 are the best of ``--repeat`` warm runs, with per-query setup reported beside the
-query time. NetworkX is included for graphs up to ``--networkx-max-edges``.
+query time. Only igraph and scipy run by default; ``--libraries all`` adds
+networkit, rustworkx and NetworkX, which is included for graphs up to
+``--networkx-max-edges``.
 
 Data, each optional (a dataset runs when its files are given):
 
@@ -79,7 +81,12 @@ import pandas as pd  # noqa: E402
 
 import spiderpandas as spd  # noqa: E402
 from bench_direction import choose_anchors  # noqa: E402
-from bench_libraries import Libraries, layers_to_distance  # noqa: E402
+from bench_libraries import (  # noqa: E402
+    Libraries,
+    add_libraries_argument,
+    layers_to_distance,
+    selected_libraries,
+)
 from bench_planner import elliptic_graph  # noqa: E402
 
 LEI = re.compile(r"\b[A-Z0-9]{18}[0-9]{2}\b")
@@ -211,36 +218,42 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
     """Time spiderpandas and every route for each anchor set, candidate set and k."""
     n = g.n_nodes
     src, dst = g.out_csr.nonzero()
+    use = selected_libraries(args)
     one_off: dict[str, float] = {}
     if directed:
-        libs = Libraries(src, dst, n, args.networkx_max_edges)
+        libs = Libraries(src, dst, n, args.networkx_max_edges, use)
         one_off.update(libs.build)
         graph_for_components = libs.ig
-        mode = "weak"
     else:
-        import igraph as ig
-        import networkit as nk
+        G = N = None
+        if "igraph" in use:
+            import igraph as ig
 
-        nk.setNumberOfThreads(1)
-        start = time.perf_counter()
-        G = ig.Graph(n=n, edges=np.column_stack([src, dst]), directed=False)
-        one_off["igraph"] = time.perf_counter() - start
-        start = time.perf_counter()
-        N = nk.Graph(n, directed=False)
-        N.addEdges((src, dst))
-        one_off["networkit"] = time.perf_counter() - start
+            start = time.perf_counter()
+            G = ig.Graph(n=n, edges=np.column_stack([src, dst]), directed=False)
+            one_off["igraph"] = time.perf_counter() - start
+        if "networkit" in use:
+            import networkit as nk
+
+            nk.setNumberOfThreads(1)
+            start = time.perf_counter()
+            N = nk.Graph(n, directed=False)
+            N.addEdges((src, dst))
+            one_off["networkit"] = time.perf_counter() - start
         tools = {"igraph": G, "networkit": N, "csr": g._undirected_csr, "n": n}
         graph_for_components = G
-        mode = "weak"
-    start = time.perf_counter()
-    comps = np.asarray(graph_for_components.connected_components(mode=mode).membership)
-    one_off["igraph components"] = time.perf_counter() - start
     fresh = spd.Graph.from_pandas(
         pd.DataFrame({"src": src, "dst": dst}), pd.DataFrame({"id": np.arange(n)})
     )
     start = time.perf_counter()
-    _ = fresh._components
+    spd_comps = fresh._components
     one_off["spiderpandas components"] = time.perf_counter() - start
+    if graph_for_components is not None:
+        start = time.perf_counter()
+        comps = np.asarray(graph_for_components.connected_components(mode="weak").membership)
+        one_off["igraph components"] = time.perf_counter() - start
+    else:
+        comps = spd_comps
     sizes = np.bincount(comps)
     print(
         f"\n{name}: {n:,} nodes, {len(src):,} edges; largest component {sizes.max() / n:.1%}; "
@@ -278,6 +291,7 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
                     if directed
                     else undirected_routes(tools, anchors, pos, k, comps, anchored)
                 )
+                routes = {r: fn for r, fn in routes.items() if r.split()[0] in use}
                 base = {
                     "dataset": name,
                     "workload": "subset",
@@ -308,16 +322,20 @@ def measure(name, g, anchor_sets, candidate_sets, ks, *, directed, args, rows):
                     assert np.array_equal(np.asarray(out, dtype=bool), truth), route
                     timings[route] = q + setup
                     rows.append(base | {"route": route, "query_s": q, "setup_s": setup})
-                fastest = min(timings, key=timings.get)
-                print(
+                line = (
                     f"  {anchor_label} ({int(anchors.sum()):,}), "
                     f"{cand_label} ({len(pos):,}), k={k}: exposed {int(truth.sum())}; "
                     f"spiderpandas {t_spd * 1e3:.2f} ms, prepared {t_prep * 1e3:.2f} ms "
-                    f"(after {prepare_s * 1e3:.1f} ms once); fastest other {fastest} "
-                    f"{timings[fastest] * 1e3:.2f} ms -> {timings[fastest] / t_spd:.2f}x, "
-                    f"prepared {timings[fastest] / t_prep:.2f}x",
-                    flush=True,
+                    f"(after {prepare_s * 1e3:.1f} ms once)"
                 )
+                if timings:
+                    fastest = min(timings, key=timings.get)
+                    line += (
+                        f"; fastest other {fastest} "
+                        f"{timings[fastest] * 1e3:.2f} ms -> {timings[fastest] / t_spd:.2f}x, "
+                        f"prepared {timings[fastest] / t_prep:.2f}x"
+                    )
+                print(line, flush=True)
 
 
 def edge_list_graph(path: Path) -> spd.Graph:
@@ -627,6 +645,7 @@ def main() -> None:
     parser.add_argument("--networkx-max-edges", type=int, default=6_000_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--csv", help="write all measurements to this path")
+    add_libraries_argument(parser)
     args = parser.parse_args()
     if "numba" not in spd.available_engines():
         parser.error("the numba engine is required: uv sync --extra fast")

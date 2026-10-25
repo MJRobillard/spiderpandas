@@ -25,7 +25,11 @@ Dataset Collection.
 Usage::
 
     uv sync --extra fast --group bench
-    uv run python benchmarks/bench_libraries.py [--edge-list PATH ...] [--no-synthetic]
+    uv run python benchmarks/bench_libraries.py [--edge-list PATH ...] [--no-synthetic] \\
+        [--libraries igraph scipy | all]
+
+Only igraph and scipy run by default; ``--libraries all`` adds networkit,
+rustworkx and NetworkX.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ os.environ.setdefault("RAYON_NUM_THREADS", "1")
 
 import argparse  # noqa: E402
 import time  # noqa: E402
-from collections.abc import Callable  # noqa: E402
+from collections.abc import Callable, Collection  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
@@ -65,6 +69,22 @@ LIBRARIES = [
     "rustworkx",
     "networkx",
 ]
+COMPETITORS = ["igraph", "networkit", "scipy", "rustworkx", "networkx"]
+DEFAULT_COMPETITORS = ["igraph", "scipy"]
+
+
+def add_libraries_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--libraries",
+        nargs="+",
+        choices=[*COMPETITORS, "all"],
+        default=DEFAULT_COMPETITORS,
+        help="libraries to compare against (default: igraph scipy)",
+    )
+
+
+def selected_libraries(args: argparse.Namespace) -> list[str]:
+    return COMPETITORS if "all" in args.libraries else args.libraries
 
 
 def best_of(fn: Callable[[], Any], repeat: int, slow: float = 10.0) -> tuple[Any, float]:
@@ -116,45 +136,64 @@ def layers_to_distance(layers: list[list[int]], n: int, offset: int = 0) -> np.n
 class Libraries:
     """Each library's graph, built once from the same relabeled edge list."""
 
-    def __init__(self, src: np.ndarray, dst: np.ndarray, n: int, networkx_max_edges: int):
-        import igraph as ig
-        import networkit as nk
-        import rustworkx as rx
-
-        nk.setNumberOfThreads(1)
-        self.n, self.nk, self.rx = n, nk, rx
+    def __init__(
+        self,
+        src: np.ndarray,
+        dst: np.ndarray,
+        n: int,
+        networkx_max_edges: int,
+        libraries: Collection[str] = COMPETITORS,
+    ):
+        self.n = n
         self.build: dict[str, float] = {}
+        self.ig = self.nkg = self.rxr = self.sp = self.nxr = None
+        self.nk = self.rx = None
 
-        self.ig, self.build["igraph"] = timed(
-            lambda: ig.Graph(n=n, edges=np.column_stack([src, dst]), directed=True)
-        )
+        if "igraph" in libraries:
+            import igraph as ig
 
-        def networkit_graph() -> Any:
-            g = nk.Graph(n, directed=True)
-            g.addEdges((src, dst))
-            return g
+            self.ig, self.build["igraph"] = timed(
+                lambda: ig.Graph(n=n, edges=np.column_stack([src, dst]), directed=True)
+            )
 
-        self.nkg, self.build["networkit"] = timed(networkit_graph)
+        if "networkit" in libraries:
+            import networkit as nk
 
-        def rustworkx_reversed() -> Any:
-            g = rx.PyDiGraph()
-            g.add_nodes_from(range(n))
-            g.extend_from_edge_list(list(zip(dst.tolist(), src.tolist(), strict=True)))
-            return g
+            nk.setNumberOfThreads(1)
+            self.nk = nk
 
-        # Searches from the anchors walk edges backward, so rustworkx gets the reversed graph.
-        self.rxr, self.build["rustworkx"] = timed(rustworkx_reversed)
+            def networkit_graph() -> Any:
+                g = nk.Graph(n, directed=True)
+                g.addEdges((src, dst))
+                return g
 
-        def scipy_reversed() -> Any:
-            from scipy.sparse import csr_matrix
+            self.nkg, self.build["networkit"] = timed(networkit_graph)
 
-            # Row = dst, column = src: a search along rows walks edges backward.
-            return csr_matrix((np.ones(len(src)), (dst, src)), shape=(n, n))
+        if "rustworkx" in libraries:
+            import rustworkx as rx
 
-        self.sp, self.build["scipy"] = timed(scipy_reversed)
+            self.rx = rx
 
-        self.nxr = None
-        if len(src) <= networkx_max_edges:
+            def rustworkx_reversed() -> Any:
+                g = rx.PyDiGraph()
+                g.add_nodes_from(range(n))
+                g.extend_from_edge_list(list(zip(dst.tolist(), src.tolist(), strict=True)))
+                return g
+
+            # Searches from the anchors walk edges backward, so rustworkx gets the reversed graph.
+            self.rxr, self.build["rustworkx"] = timed(rustworkx_reversed)
+
+        if "scipy" in libraries:
+
+            def scipy_reversed() -> Any:
+                from scipy.sparse import csr_matrix
+
+                # Row = dst, column = src: a search along rows walks edges backward.
+                return csr_matrix((np.ones(len(src)), (dst, src)), shape=(n, n))
+
+            self.sp, self.build["scipy"] = timed(scipy_reversed)
+
+        if "networkx" in libraries and len(src) <= networkx_max_edges:
             import networkx as nx
 
             def networkx_reversed() -> Any:
@@ -300,7 +339,9 @@ def main() -> None:
     parser.add_argument("--networkx-max-anchors", type=int, default=2_000)
     parser.add_argument("--csv", help="write all measurements to this path")
     parser.add_argument("--seed", type=int, default=0)
+    add_libraries_argument(parser)
     args = parser.parse_args()
+    use = selected_libraries(args)
 
     if "numba" not in spd.available_engines():
         parser.error("the numba engine is required: uv sync --extra fast")
@@ -326,7 +367,7 @@ def main() -> None:
         coo = g.out_csr.tocoo()
         src, dst = coo.row.astype(np.int64), coo.col.astype(np.int64)
         n = g.n_nodes
-        libs = Libraries(src, dst, n, args.networkx_max_edges)
+        libs = Libraries(src, dst, n, args.networkx_max_edges, use)
         builds = {"spiderpandas": spd_build, **libs.build}
         print(f"\n{name}: {n:,} nodes, {len(src):,} distinct edges")
         print("  build: " + ", ".join(f"{lib} {s:.1f}s" for lib, s in builds.items()))
@@ -360,22 +401,32 @@ def main() -> None:
             for k in (2, 3):
                 truth, t = best_of(lambda: g.has_within(anchors, k).to_numpy(), args.repeat)
                 record("reach", k, "spiderpandas", t)
-                within, q, setup = best_of_query(lambda: libs.igraph_reach(anchors, k), args.repeat)
-                assert np.array_equal(within, truth)
-                record("reach", k, "igraph", q, setup)
-                within, t = best_of(lambda: libs.igraph_reach_per_anchor(anchors, k), args.repeat)
-                assert np.array_equal(within, truth)
-                record("reach", k, "igraph per-anchor", t)
-                dist, q, setup = best_of_query(lambda: libs.networkit_distance(anchors), args.repeat)
-                assert np.array_equal((dist >= 0) & (dist <= k), truth)
-                record("reach", k, "networkit", q, setup)
-                dist, t = best_of(lambda: libs.scipy_distance(anchors, limit=k), args.repeat)
-                assert np.array_equal(dist >= 0, truth)
-                record("reach", k, "scipy", t)
-                layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
-                reached = layers_to_distance(layers, n)
-                assert np.array_equal((reached >= 0) & (reached <= k), truth)
-                record("reach", k, "rustworkx", t)
+                if libs.ig is not None:
+                    within, q, setup = best_of_query(
+                        lambda: libs.igraph_reach(anchors, k), args.repeat
+                    )
+                    assert np.array_equal(within, truth)
+                    record("reach", k, "igraph", q, setup)
+                    within, t = best_of(
+                        lambda: libs.igraph_reach_per_anchor(anchors, k), args.repeat
+                    )
+                    assert np.array_equal(within, truth)
+                    record("reach", k, "igraph per-anchor", t)
+                if libs.nkg is not None:
+                    dist, q, setup = best_of_query(
+                        lambda: libs.networkit_distance(anchors), args.repeat
+                    )
+                    assert np.array_equal((dist >= 0) & (dist <= k), truth)
+                    record("reach", k, "networkit", q, setup)
+                if libs.sp is not None:
+                    dist, t = best_of(lambda: libs.scipy_distance(anchors, limit=k), args.repeat)
+                    assert np.array_equal(dist >= 0, truth)
+                    record("reach", k, "scipy", t)
+                if libs.rxr is not None:
+                    layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
+                    reached = layers_to_distance(layers, n)
+                    assert np.array_equal((reached >= 0) & (reached <= k), truth)
+                    record("reach", k, "rustworkx", t)
                 if libs.nxr is not None:
                     layers, t = best_of(lambda: libs.networkx_layers(anchors, k), args.repeat)
                     assert np.array_equal(layers_to_distance(layers, n) >= 0, truth)
@@ -384,18 +435,24 @@ def main() -> None:
             distance = g.distance_to(anchors).fillna(-1).to_numpy(dtype=np.int64)
             truth, t = best_of(lambda: g.distance_to(anchors), args.repeat)
             record("distance", None, "spiderpandas", t)
-            dist, q, setup = best_of_query(lambda: libs.igraph_distance(anchors), args.repeat)
-            assert np.array_equal(dist, distance)
-            record("distance", None, "igraph", q, setup)
-            dist, q, setup = best_of_query(lambda: libs.networkit_distance(anchors), args.repeat)
-            assert np.array_equal(dist, distance)
-            record("distance", None, "networkit", q, setup)
-            dist, t = best_of(lambda: libs.scipy_distance(anchors), args.repeat)
-            assert np.array_equal(dist, distance)
-            record("distance", None, "scipy", t)
-            layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
-            assert np.array_equal(layers_to_distance(layers, n), distance)
-            record("distance", None, "rustworkx", t)
+            if libs.ig is not None:
+                dist, q, setup = best_of_query(lambda: libs.igraph_distance(anchors), args.repeat)
+                assert np.array_equal(dist, distance)
+                record("distance", None, "igraph", q, setup)
+            if libs.nkg is not None:
+                dist, q, setup = best_of_query(
+                    lambda: libs.networkit_distance(anchors), args.repeat
+                )
+                assert np.array_equal(dist, distance)
+                record("distance", None, "networkit", q, setup)
+            if libs.sp is not None:
+                dist, t = best_of(lambda: libs.scipy_distance(anchors), args.repeat)
+                assert np.array_equal(dist, distance)
+                record("distance", None, "scipy", t)
+            if libs.rxr is not None:
+                layers, t = best_of(lambda: libs.rustworkx_layers(anchors), args.repeat)
+                assert np.array_equal(layers_to_distance(layers, n), distance)
+                record("distance", None, "rustworkx", t)
             if libs.nxr is not None:
                 layers, t = best_of(lambda: libs.networkx_layers(anchors, None), args.repeat)
                 assert np.array_equal(layers_to_distance(layers, n), distance)
@@ -404,12 +461,13 @@ def main() -> None:
             k = 2
             truth, t = best_of(lambda: g.count_within(anchors, k).to_numpy(), args.repeat)
             record("count", k, "spiderpandas", t)
-            counts, t = best_of(lambda: libs.igraph_count(anchors, k), args.repeat)
-            assert np.array_equal(counts, truth)
-            record("count", k, "igraph", t)
-            record("count", k, "networkit", "n/a")
-            record("count", k, "scipy", "n/a")
-            record("count", k, "rustworkx", "n/a")
+            if libs.ig is not None:
+                counts, t = best_of(lambda: libs.igraph_count(anchors, k), args.repeat)
+                assert np.array_equal(counts, truth)
+                record("count", k, "igraph", t)
+            for lib in ("networkit", "scipy", "rustworkx"):
+                if lib in use:
+                    record("count", k, lib, "n/a")
             if nx_ok:
                 counts, t = best_of(lambda: libs.networkx_count(anchors, k), args.repeat)
                 assert np.array_equal(counts, truth)
@@ -421,16 +479,15 @@ def main() -> None:
                 args.repeat,
             )
             record("subset", k, "spiderpandas", t)
-            hits, t = best_of(lambda: libs.igraph_subset(anchors, candidates, k), args.repeat)
-            assert np.array_equal(hits, truth)
-            record("subset", k, "igraph", t)
-            record("subset", k, "networkit", "n/a")
-            record("subset", k, "scipy", "n/a")
-            record("subset", k, "rustworkx", "n/a")
+            if libs.ig is not None:
+                hits, t = best_of(lambda: libs.igraph_subset(anchors, candidates, k), args.repeat)
+                assert np.array_equal(hits, truth)
+                record("subset", k, "igraph", t)
+            for lib in ("networkit", "scipy", "rustworkx"):
+                if lib in use:
+                    record("subset", k, lib, "n/a")
             if libs.nxr is not None:
-                hits, t = best_of(
-                    lambda: libs.networkx_subset(anchors, candidates, k), args.repeat
-                )
+                hits, t = best_of(lambda: libs.networkx_subset(anchors, candidates, k), args.repeat)
                 assert np.array_equal(hits, truth)
                 record("subset", k, "networkx", t)
             print(f"  {scheme} {p:.1%} anchors: all libraries agree", flush=True)
@@ -439,6 +496,7 @@ def main() -> None:
     if args.csv:
         table.to_csv(args.csv, index=False)
     queries = table[table["workload"] != "build"].copy()
+    pivot_columns = set(queries["library"])
     queries["k"] = queries["k"].map(lambda k: "all" if pd.isna(k) else str(int(k)))
     queries["query_s"] = queries["query_s"].map(lambda x: x if isinstance(x, str) else f"{x:.3f}")
     pivot = queries.pivot_table(
@@ -446,7 +504,7 @@ def main() -> None:
         columns="library",
         values="query_s",
         aggfunc="first",
-    ).reindex(columns=LIBRARIES)
+    ).reindex(columns=[lib for lib in LIBRARIES if lib in pivot_columns])
     with pd.option_context("display.width", 250, "display.max_rows", 500):
         print("\nquery seconds (setup excluded; see CSV)")
         print(pivot.fillna("-").to_string())
