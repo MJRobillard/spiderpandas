@@ -141,6 +141,34 @@ labels raises an illicit-transaction model's PR-AUC from 0.788 to 0.844 when
 half the labels are known, and the features take under a second to compute;
 see [`docs/case_study_elliptic.md`](docs/case_study_elliptic.md).
 
+### Benchmark quickstart
+
+To compare spiderpandas against igraph, networkit, rustworkx and NetworkX on
+SNAP's LiveJournal graph (4.8M users, 69M edges), clone the repository and run:
+
+```bash
+uv sync --extra fast --group bench
+
+mkdir -p data/livejournal
+curl -L -o data/livejournal/soc-LiveJournal1.txt.gz \
+    https://snap.stanford.edu/data/soc-LiveJournal1.txt.gz
+
+# Subset queries: which of 1,000 candidates are within 2 or 3 hops of an anchor?
+uv run python benchmarks/bench_real_graphs.py \
+    --livejournal data/livejournal/soc-LiveJournal1.txt.gz \
+    --csv benchmarks/results/real_graphs_livejournal.csv
+
+# Whole-graph queries: reach, distance and counts for every node.
+uv run python benchmarks/bench_libraries.py --no-synthetic \
+    --edge-list data/livejournal/soc-LiveJournal1.txt.gz
+```
+
+Every competitor's answers are checked against spiderpandas'. NetworkX is
+skipped on graphs over 6M edges; raise `--networkx-max-edges` to include it.
+`bench_real_graphs.py` also takes `--higgs`, `--elliptic`, `--activsg` and
+other real datasets (see its docstring for where to download each), and
+`bench_libraries.py` with no arguments runs a 10M-edge synthetic graph.
+
 ## Roadmap
 
 - [x] Graph loading, id mapping, sparse adjacency, load-time class statistics
