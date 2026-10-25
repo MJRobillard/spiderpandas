@@ -15,3 +15,6 @@ htmlcov/
 
 # Private planning notes
 PLAN.md
+
+# Built ABC probe (see benchmarks/bench_abc.py)
+benchmarks/abc/khop_abc
