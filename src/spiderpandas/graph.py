@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
-from collections.abc import Hashable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Literal
@@ -16,8 +16,17 @@ import scipy.sparse as sp
 
 from spiderpandas import _sequential
 from spiderpandas._config import get_option
-from spiderpandas._engines import UNREACHED, SearchResult, Workspace, get_engine
-from spiderpandas._planner import AnchorSearch, Option, QueryPlan, Replan, _growth, plan_query
+from spiderpandas._engines import UNREACHED, Engine, SearchResult, Workspace, get_engine
+from spiderpandas._planner import (
+    AnchorSearch,
+    Option,
+    QueryPlan,
+    Replan,
+    _growth,
+    anchor_search_budget,
+    forward_threads,
+    plan_query,
+)
 from spiderpandas.classes import ClassSpec
 from spiderpandas.stats import GraphStats, compute_stats
 
@@ -26,16 +35,35 @@ if TYPE_CHECKING:
 
 __all__ = ["Graph"]
 
+
 Direction = Literal["out", "in"]
 SearchDirection = Literal["out", "in", "both"]
 Selection = ClassSpec | str | pd.Series | npt.ArrayLike
 
 _MAX_REPORTED = 5
-# Share of the chosen plan's estimated cost that the search from the anchors
-# may read before the plan runs; see QueryPlan.anchor_search.
+# Share of the chosen plan's estimated time that the search from the anchors
+# may take before the plan runs; see QueryPlan.anchor_search.
 ANCHOR_SEARCH_BUDGET = 1.0
 # The search direction that runs the same walks from the other end.
 _REVERSED: dict[str, SearchDirection] = {"out": "in", "in": "out", "both": "both"}
+
+
+def _compact(matrix: sp.csr_array) -> sp.csr_array:
+    """Store the same adjacency in the smallest types that hold it.
+
+    Positions and offsets fit in int32 below 2**31 nodes and entries, which
+    halves the arrays every search reads. The values are edge multiplicities,
+    which only :meth:`Graph.count_walks` uses; they are almost always 1 and
+    are kept in the smallest unsigned type that holds the largest.
+    """
+    index = np.int32 if max(matrix.shape[0], matrix.nnz) < 2**31 else np.int64
+    value = np.min_scalar_type(int(matrix.data.max(initial=1)))
+    compact = sp.csr_array(
+        (matrix.data.astype(value), matrix.indices.astype(index), matrix.indptr.astype(index)),
+        shape=matrix.shape,
+    )
+    compact.has_canonical_format = True
+    return compact
 
 
 class Graph:
@@ -174,6 +202,7 @@ class Graph:
         out_csr = sp.csr_array((weights, (s, d)), shape=(n, n))
         out_csr.sum_duplicates()
         out_csr.sort_indices()
+        out_csr = _compact(out_csr)
 
         graph = cls(node_table, out_csr, n_edges=len(edges), max_categories=max_categories)
         if compute_stats:
@@ -568,6 +597,240 @@ class Graph:
         result = pd.Series(distance != UNREACHED, index=index, name=f"within_{k}")
         result.attrs["plan"] = plan
         return result
+
+    def has_within_array(
+        self,
+        anchors: npt.ArrayLike,
+        k: int,
+        candidates: npt.ArrayLike | None = None,
+        *,
+        direction: SearchDirection = "out",
+        engine: str | None = None,
+    ) -> npt.NDArray[np.bool_]:
+        """Return whether an anchor lies within `k` hops, as a plain NumPy array.
+
+        The low-latency twin of :meth:`has_within` for loops that ask many
+        small questions of one graph, such as a robot's perception cycle. It
+        takes and returns arrays of internal node numbers, builds no pandas
+        objects and runs no query planner: it always searches outward from the
+        anchors, which is exact and costs at most one pass over the edges. On a
+        graph of a few thousand nodes it answers in tens of microseconds,
+        against about a hundred more for :meth:`has_within`. Prefer
+        :meth:`has_within` when the graph is large and `candidates` are few, so
+        that the planner can search from the candidates instead.
+
+        Parameters
+        ----------
+        anchors : array-like of bool or int
+            Internal numbers of the anchor nodes, or a boolean mask over every
+            node. :meth:`to_internal` converts node ids.
+        k : int
+            Hop limit.
+        candidates : array-like of int, optional
+            Internal numbers of the nodes to answer for; the result follows
+            their order. ``None`` answers for every node.
+        direction : {"out", "in", "both"}, default "out"
+            As in :meth:`has_within`.
+        engine : {"auto", "numpy", "numba"}, optional
+            As in :meth:`has_within`.
+
+        Returns
+        -------
+        numpy.ndarray of bool
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": [0, 1, 2], "dst": [1, 2, 3]})
+        >>> g = spd.Graph.from_pandas(edges, pd.DataFrame({"id": [0, 1, 2, 3]}))
+        >>> g.has_within_array([3], 2).tolist()
+        [False, True, True, True]
+        >>> g.has_within_array([3], 2, candidates=[0, 2]).tolist()
+        [False, True]
+        """
+        _check_hops(k, "k")
+        fast = self._handle_query("has_within", anchors, k, candidates, direction, engine, np.bool_)
+        if fast is not None:
+            return fast
+        return self._anchor_search(
+            anchors,
+            k,
+            direction,
+            engine,
+            lambda labels: self._pick(labels, candidates) != UNREACHED,
+        )
+
+    def distance_to_array(
+        self,
+        anchors: npt.ArrayLike,
+        max_hops: int | None = None,
+        candidates: npt.ArrayLike | None = None,
+        *,
+        direction: SearchDirection = "out",
+        engine: str | None = None,
+    ) -> npt.NDArray[np.int64]:
+        """Return hops to the nearest anchor, as a plain NumPy array.
+
+        The array twin of :meth:`distance_to`, with the same trade-offs as
+        :meth:`has_within_array`.
+
+        Parameters
+        ----------
+        anchors : array-like of bool or int
+            Internal numbers of the anchor nodes, or a boolean mask over every
+            node.
+        max_hops : int, optional
+            Search at most this many hops; ``None`` searches the whole graph.
+        candidates : array-like of int, optional
+            Internal numbers of the nodes to answer for; ``None`` answers for
+            every node.
+        direction : {"out", "in", "both"}, default "out"
+            As in :meth:`distance_to`.
+        engine : {"auto", "numpy", "numba"}, optional
+            As in :meth:`distance_to`.
+
+        Returns
+        -------
+        numpy.ndarray of int64
+            Hop counts, -1 where no anchor is within reach.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import spiderpandas as spd
+        >>> edges = pd.DataFrame({"src": [0, 1, 2], "dst": [1, 2, 3]})
+        >>> g = spd.Graph.from_pandas(edges, pd.DataFrame({"id": [0, 1, 2, 3]}))
+        >>> g.distance_to_array([3]).tolist()
+        [3, 2, 1, 0]
+        """
+        if max_hops is not None:
+            _check_hops(max_hops, "max_hops")
+        limit = -1 if max_hops is None else max_hops
+        fast = self._handle_query(
+            "distance", anchors, limit, candidates, direction, engine, np.int64
+        )
+        if fast is not None:
+            return fast
+        return self._anchor_search(
+            anchors,
+            max_hops,
+            direction,
+            engine,
+            lambda labels: self._pick(labels, candidates).copy(),
+        )
+
+    @cached_property
+    def _handles(self) -> dict[str, Any]:
+        return {}
+
+    def _handle_query(
+        self,
+        name: str,
+        anchors: npt.ArrayLike,
+        limit: int,
+        candidates: npt.ArrayLike | None,
+        direction: SearchDirection,
+        engine: str | None,
+        dtype: type,
+    ) -> npt.NDArray[Any] | None:
+        """Answer an array query in one call on a Rust handle, or None if it does not qualify.
+
+        Qualifying means the rust engine, int32 adjacency, and anchors and
+        candidates that are already contiguous int64 (or boolean, for
+        candidates) arrays; anything else takes the general path.
+        """
+        if (engine or get_option("compute.engine")) != "rust":
+            return None
+        handles = self._handles
+        handle = handles.get(direction, False)
+        if handle is False:
+            from spiderpandas._engines import rust_engine
+
+            backward, forward = self._adjacencies(direction)
+            handle = handles[direction] = rust_engine.make_handle(
+                backward.indptr, backward.indices, forward.indptr, forward.indices
+            )
+        if handle is None:
+            return None
+        if (
+            type(anchors) is not np.ndarray
+            or anchors.dtype != np.int64
+            or anchors.ndim != 1
+            or not anchors.flags.c_contiguous
+        ):
+            return None
+        mask = positions = None
+        if candidates is not None:
+            if (
+                type(candidates) is not np.ndarray
+                or candidates.ndim != 1
+                or not candidates.flags.c_contiguous
+            ):
+                return None
+            if candidates.dtype == np.bool_:
+                mask = candidates.view(np.uint8)
+            elif candidates.dtype == np.int64:
+                positions = candidates
+            else:
+                return None
+        raw = getattr(handle, name)(anchors, limit, mask, positions)
+        return np.frombuffer(raw, dtype=dtype)
+
+    def _anchor_search(
+        self,
+        anchors: npt.ArrayLike,
+        max_hops: int | None,
+        direction: SearchDirection,
+        engine: str | None,
+        finish: Callable[[npt.NDArray[np.int64]], npt.NDArray[Any]],
+    ) -> npt.NDArray[Any]:
+        """One search from the anchors, handing its labels to `finish` before they are reused."""
+        sources = self._node_numbers(anchors, "anchors")
+        kernels = get_engine(engine or get_option("compute.engine"))
+        backward, forward = self._adjacencies(direction)
+        pool = self._workspace_pool  # the body of `_workspace`, without its overhead
+        workspace = pool.pop() if pool else Workspace(self.n_nodes)
+        try:
+            found = kernels.multi_source_bfs(
+                backward.indptr,
+                backward.indices,
+                sources,
+                max_hops,
+                workspace,
+                transpose=(forward.indptr, forward.indices),
+                threads=get_option("compute.threads"),
+            )
+            return finish(found.distance)
+        finally:
+            workspace.reset_labels()
+            pool.append(workspace)
+
+    def _pick(
+        self, labels: npt.NDArray[np.int64], candidates: npt.ArrayLike | None
+    ) -> npt.NDArray[np.int64]:
+        if candidates is None:
+            return labels
+        if isinstance(candidates, np.ndarray) and candidates.dtype == np.bool_:
+            if candidates.shape != (self.n_nodes,):
+                raise ValueError(
+                    f"a boolean candidates mask needs one entry per node ({self.n_nodes})"
+                )
+            return labels[candidates]  # a mask indexes directly, without flatnonzero
+        return labels[self._node_numbers(candidates, "candidates")]
+
+    def _node_numbers(self, nodes: npt.ArrayLike, name: str) -> npt.NDArray[np.int64]:
+        """Return internal node numbers from a boolean mask or an integer array, checked."""
+        array = np.asarray(nodes)
+        if array.dtype == np.bool_:
+            if array.shape != (self.n_nodes,):
+                raise ValueError(f"a boolean {name} mask needs one entry per node ({self.n_nodes})")
+            return np.flatnonzero(array)
+        if array.ndim != 1 or (array.size and array.dtype.kind not in "iu"):
+            raise TypeError(f"{name} must be a boolean mask or a 1-d array of integers")
+        if array.size and (array.min() < 0 or array.max() >= self.n_nodes):
+            raise IndexError(f"{name} holds a node number outside 0..{self.n_nodes - 1}")
+        return array.astype(np.int64, copy=False)
 
     def prepare_anchors(
         self, anchors: Selection, *, direction: SearchDirection = "out"
@@ -970,6 +1233,7 @@ class Graph:
             "candidate_volume": int(fwd_degree[positions].sum()),
             "branching_factor": self._branching_factor(direction),
             "anchor_region_entries": int(self._component_entries(direction)[anchored].sum()),
+            "threads": get_option("compute.threads"),
         }
 
     def _anchored_components(
@@ -1055,12 +1319,8 @@ class Graph:
             if strategy == "auto" and plan.chosen.forward_hops != 0:
                 labels, plan = self._anchors_first(plan, anchor_positions, workspace)
             else:
-                labels = kernels.multi_source_bfs(
-                    backward.indptr,
-                    backward.indices,
-                    anchor_positions,
-                    plan.chosen.backward_hops,
-                    workspace,
+                labels = self._from_anchors(
+                    kernels, direction, anchor_positions, plan.chosen.backward_hops, workspace
                 ).distance
             option = plan.final
             if option.forward_hops == 0:
@@ -1075,6 +1335,7 @@ class Graph:
                     option.forward_hops,
                     query == "has_within",
                     workspace,
+                    threads=forward_threads(plan, option),
                 ).distance
         return distance, self.ids[positions], plan
 
@@ -1091,15 +1352,10 @@ class Graph:
         the depth that option searches from the anchors.
         """
         kernels = get_engine(plan.engine)
-        backward, _ = self._adjacencies(plan.direction)  # type: ignore[arg-type]
-        budget = math.ceil(ANCHOR_SEARCH_BUDGET * plan.chosen.estimated_entries)
-        found = kernels.multi_source_bfs(
-            backward.indptr,
-            backward.indices,
-            anchor_positions,
-            plan.max_hops,
-            workspace,
-            max_entries=budget,
+        direction: SearchDirection = plan.direction  # type: ignore[assignment]
+        budget = anchor_search_budget(plan, ANCHOR_SEARCH_BUDGET)
+        found = self._from_anchors(
+            kernels, direction, anchor_positions, plan.max_hops, workspace, max_entries=budget
         )
         labels = found.distance
         if not found.truncated:
@@ -1108,8 +1364,8 @@ class Graph:
             chosen = _split(plan, found.layers)
         else:
             chosen = plan.chosen
-            labels = kernels.multi_source_bfs(
-                backward.indptr, backward.indices, anchor_positions, chosen.backward_hops, workspace
+            labels = self._from_anchors(
+                kernels, direction, anchor_positions, chosen.backward_hops, workspace
             ).distance
         record = AnchorSearch(
             budget=budget,
@@ -1184,8 +1440,8 @@ class Graph:
         current, option, scale = plan, plan.chosen, 1.0
         replans: list[Replan] = []
         while True:
-            labels = kernels.multi_source_bfs(
-                backward.indptr, backward.indices, anchor_positions, option.backward_hops, workspace
+            labels = self._from_anchors(
+                kernels, direction, anchor_positions, option.backward_hops, workspace
             ).distance
             if option.forward_hops == 0:
                 distance[pending] = labels[positions[pending]]
@@ -1219,6 +1475,7 @@ class Graph:
                     option.forward_hops,
                     reach_only,
                     workspace,
+                    threads=forward_threads(current, option),
                 )
                 distance[batch] = found.distance
                 answered[batch] = True
@@ -1305,7 +1562,12 @@ class Graph:
             ).counts[positions]
         else:
             counts = kernels.count_from_candidates(
-                forward.indptr, forward.indices, anchor_mask, positions, hop_limits
+                forward.indptr,
+                forward.indices,
+                anchor_mask,
+                positions,
+                hop_limits,
+                threads=forward_threads(plan),
             ).counts
         return counts, self.ids[positions], plan
 
@@ -1407,12 +1669,46 @@ class Graph:
         engine: str | None = None,
     ) -> SearchResult:
         kernels = get_engine(engine or get_option("compute.engine"))
-        adjacency = self._search_adjacency(direction)
-        mask = self._mask(anchors)
-        return kernels.multi_source_bfs(adjacency.indptr, adjacency.indices, mask, max_hops)
+        return self._from_anchors(kernels, direction, self._mask(anchors), max_hops)
+
+    def _from_anchors(
+        self,
+        kernels: Engine,
+        direction: SearchDirection,
+        sources: npt.NDArray[np.integer] | npt.NDArray[np.bool_],
+        max_hops: int | None,
+        workspace: Workspace | None = None,
+        max_entries: int | None = None,
+    ) -> SearchResult:
+        """Search outward from `sources` against `direction`.
+
+        Passes the reverse adjacency, so the engine may pull large layers,
+        and the ``compute.threads`` option.
+        """
+        backward, forward = self._adjacencies(direction)
+        return kernels.multi_source_bfs(
+            backward.indptr,
+            backward.indices,
+            sources,
+            max_hops,
+            workspace,
+            max_entries=max_entries,
+            transpose=(forward.indptr, forward.indices),
+            threads=get_option("compute.threads"),
+        )
 
     def _adjacencies(self, direction: SearchDirection) -> tuple[sp.csr_array, sp.csr_array]:
         """Adjacency searched from the anchors, and from the candidates."""
+        pair = self._adjacency_pairs.get(direction)
+        if pair is None:
+            pair = self._adjacency_pairs[direction] = self._build_adjacencies(direction)
+        return pair
+
+    @cached_property
+    def _adjacency_pairs(self) -> dict[str, tuple[sp.csr_array, sp.csr_array]]:
+        return {}
+
+    def _build_adjacencies(self, direction: SearchDirection) -> tuple[sp.csr_array, sp.csr_array]:
         backward = self._search_adjacency(direction)
         forward = (
             backward
@@ -1455,17 +1751,24 @@ class Graph:
 
     @cached_property
     def _undirected_walk_csr(self) -> sp.csr_array:
-        # A self-loop is one undirected edge, not one in each direction.
+        # A self-loop is one undirected edge, not one in each direction. The
+        # multiplicities are widened first: stored compactly, a sum of two
+        # could wrap around.
+        out_csr, in_csr = self.out_csr.astype(np.int64), self.in_csr.astype(np.int64)
         diagonal = np.arange(self.n_nodes)
-        loops = sp.csr_array(
-            (self.out_csr.diagonal(), (diagonal, diagonal)), shape=self.out_csr.shape
-        )
-        return (self.out_csr + self.in_csr - loops).tocsr()
+        loops = sp.csr_array((out_csr.diagonal(), (diagonal, diagonal)), shape=out_csr.shape)
+        return (out_csr + in_csr - loops).tocsr()
 
     @cached_property
     def _components(self) -> npt.NDArray[np.int64]:
         """Weakly connected component of each node, computed on first use."""
-        kernels = get_engine(get_option("compute.engine"))
+        try:
+            kernels = get_engine(get_option("compute.engine"))
+        except ImportError:
+            # The option can name a missing engine while this call passed its own
+            # engine=. The labels are the same either way, and a query that really
+            # needs the missing engine still raises when it resolves its plan.
+            kernels = get_engine("numpy")
         return kernels.weak_components(self.out_csr.indptr, self.out_csr.indices)
 
     @cached_property
@@ -1478,7 +1781,10 @@ class Graph:
 
     @cached_property
     def _undirected_csr(self) -> sp.csr_array:
-        both = (self.out_csr + self.in_csr).tocsr()
+        # Searches read only which entries exist: summing the patterns cannot
+        # wrap around to an explicit zero, which a sum of compact
+        # multiplicities could.
+        both = (self.out_csr.astype(bool) + self.in_csr.astype(bool)).tocsr()
         both.sort_indices()
         return both
 

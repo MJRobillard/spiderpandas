@@ -6,7 +6,7 @@ placement of the class. The oracle is an independent deque BFS from every node
 """
 
 from collections import deque
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 import pandas as pd
@@ -24,7 +24,7 @@ ENGINES = spd.available_engines()
 UNREACHED = -1
 
 
-@lru_cache(maxsize=None)
+@cache
 def make_case(seed: int):
     rng = np.random.default_rng(seed)
     # Duplicates and self-loops are kept on purpose.
@@ -45,7 +45,7 @@ def build_graph(seed: int) -> spd.Graph:
 def adjacency(seed: int, direction: str) -> list[list[int]]:
     src, dst, _ = make_case(seed)
     adj: list[list[int]] = [[] for _ in range(N)]
-    for s, d in zip(src.tolist(), dst.tolist()):
+    for s, d in zip(src.tolist(), dst.tolist(), strict=True):
         if direction in ("out", "both"):
             adj[s].append(d)
         if direction in ("in", "both"):
@@ -53,7 +53,7 @@ def adjacency(seed: int, direction: str) -> list[list[int]]:
     return adj
 
 
-@lru_cache(maxsize=None)
+@cache
 def bfs_oracle(seed: int, direction: str, max_hops: int):
     """(distance, distinct anchor count) per node, by one BFS from every node."""
     _, _, mask = make_case(seed)
@@ -111,8 +111,12 @@ class TestRandomGraphAgainstBfs:
         g = build_graph(seed)
         candidates = np.ones(N, dtype=bool)
         observed = g.has_within(
-            "is_anchor", 3, candidates=candidates, direction=direction,
-            strategy=strategy, engine=engine,
+            "is_anchor",
+            3,
+            candidates=candidates,
+            direction=direction,
+            strategy=strategy,
+            engine=engine,
         )
         distance, _ = bfs_oracle(seed, direction, 3)
         assert observed.tolist() == [d != UNREACHED for d in distance]

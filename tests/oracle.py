@@ -99,7 +99,7 @@ def path_nodes(
     """Whether some source reaches each node and it reaches some target, within ``max_hops``."""
     g = _digraph(n, edges, direction)
     lengths = dict(nx.all_pairs_shortest_path_length(g))
-    limit = n if max_hops is None else max_hops
+    limit = 2 * n if max_hops is None else max_hops  # d(S, v) + d(v, T) < 2n
     return [
         any(
             sources[s]

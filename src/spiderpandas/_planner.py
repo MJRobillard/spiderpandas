@@ -14,14 +14,36 @@ what the searches observe and replans when they hit too rarely.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import pandas as pd
 
-__all__ = ["AnchorSearch", "Option", "QueryPlan", "Replan", "plan_query"]
+from spiderpandas._engines.base import MIN_SWITCH_ENTRIES, rough_pull_cost
+
+__all__ = [
+    "AnchorSearch",
+    "Option",
+    "QueryPlan",
+    "Replan",
+    "anchor_search_budget",
+    "forward_threads",
+    "plan_query",
+]
 
 STRATEGIES = ("auto", "anchors", "candidates", "bidirectional")
 QUERIES = ("has_within", "distance_to", "count_within")
+
+# Parallel speedup of the compiled engine with P threads, modeled as
+# 1 + (P - 1) * efficiency for searches reading at least PARALLEL_MIN_ENTRIES.
+# Measured on LiveJournal with 16 threads (docs/theory.md section 9):
+# per-candidate reach searches 8-11x, counting 2.8x, the search from the
+# anchors 2.0-3.6x. Smaller searches gained nothing or lost, and run
+# single-threaded.
+FORWARD_EFFICIENCY = 0.57
+BACKWARD_EFFICIENCY = 0.12
+COUNT_EFFICIENCY = 0.12
+PARALLEL_MIN_ENTRIES = 250_000
 
 
 @dataclass(frozen=True)
@@ -40,6 +62,10 @@ class Option:
     hit_rate : float or None
         Estimated chance that an entry read by a search from a candidate
         points at a labeled node; ``None`` when there is no such search.
+    estimated_time : float or None
+        With more than one thread, the estimated entries of each side divided
+        by that side's modeled parallel speedup, in single-threaded entries;
+        this is what the planner compares. ``None`` when single-threaded.
     """
 
     strategy: str
@@ -47,6 +73,12 @@ class Option:
     forward_hops: int | None
     estimated_entries: float
     hit_rate: float | None = None
+    estimated_time: float | None = None
+
+    @property
+    def cost(self) -> float:
+        """What the planner compares: the estimated time, or else the entries."""
+        return self.estimated_entries if self.estimated_time is None else self.estimated_time
 
 
 @dataclass(frozen=True)
@@ -89,7 +121,8 @@ class AnchorSearch:
     Attributes
     ----------
     budget : int
-        Entries the search could read: the chosen plan's estimated cost.
+        Entries the search could read: as many as it reads in the chosen
+        plan's estimated time (see :func:`anchor_search_budget`).
     entries_read : int
         Entries it read.
     depth : int
@@ -153,6 +186,9 @@ class QueryPlan:
         The budgeted search from the anchors, on results of queries planned
         with ``strategy="auto"`` whose plan was not the search from the
         anchors.
+    threads : int
+        Threads the compiled engine's searches may use (``compute.threads``),
+        which the options were priced for; always 1 for the numpy engine.
     """
 
     query: str
@@ -171,6 +207,7 @@ class QueryPlan:
     anchor_region_share: float = 1.0
     n_isolated: int = 0
     anchor_search: AnchorSearch | None = None
+    threads: int = 1
 
     @property
     def strategy(self) -> str:
@@ -195,6 +232,7 @@ class QueryPlan:
                     "backward_hops": o.backward_hops,
                     "forward_hops": o.forward_hops,
                     "estimated_entries": o.estimated_entries,
+                    **({"estimated_time": o.estimated_time} if self.threads > 1 else {}),
                     "chosen": o == self.chosen,
                 }
                 for o in self.options
@@ -221,16 +259,19 @@ class QueryPlan:
                 else ""
             ),
             f"  graph       {_nodes(self.n_nodes)}, mean degree {self.mean_degree:.1f}, "
-            f"branching factor {self.branching_factor:.1f}",
+            f"branching factor {self.branching_factor:.1f}"
+            + (f", {self.threads} threads" if self.threads > 1 else ""),
             "",
-            f"  {'strategy':<14}{'backward':>9}{'forward':>9}{'est. entries':>16}",
+            f"  {'strategy':<14}{'backward':>9}{'forward':>9}{'est. entries':>16}"
+            + (f"{'est. time':>14}" if self.threads > 1 else ""),
         ]
         for o in self.options:
             back = "all" if o.backward_hops is None else str(o.backward_hops)
             fwd = "all" if o.forward_hops is None else str(o.forward_hops)
             marker = "  <- chosen" if o == self.chosen else ""
+            time = f"{o.cost:>14,.0f}" if self.threads > 1 else ""
             lines.append(
-                f"  {o.strategy:<14}{back:>9}{fwd:>9}{o.estimated_entries:>16,.0f}{marker}"
+                f"  {o.strategy:<14}{back:>9}{fwd:>9}{o.estimated_entries:>16,.0f}{time}{marker}"
             )
         if self.anchor_search is not None:
             a = self.anchor_search
@@ -269,6 +310,67 @@ def _growth(branching: float, hops: int) -> float:
     return float(sum(branching**i for i in range(hops)))
 
 
+def _pulled_backward(
+    anchor_volume: float, branching: float, hops: int | None, region: float, region_nodes: float
+) -> float:
+    """Entries read by a search from the anchors that pulls a layer when that is cheaper.
+
+    Layer by layer, the frontier's entries grow by `branching` until they run
+    out of unexplored entries. Pushing a layer reads its frontier's entries
+    F; pulling it makes each unreached node read about min(r_v, m / F) entries
+    of its reverse row (docs/theory.md sections 2 and 3), which at the mean
+    row length is U * min(1, n / F) for U unexplored entries, plus a pass over
+    the labels.
+    """
+    total, frontier, explored = 0.0, float(anchor_volume), float(anchor_volume)
+    layers = hops if hops is not None else 1_000
+    for _ in range(layers):
+        unexplored = max(region - explored, 0.0)
+        if frontier < 1:
+            break
+        cost = frontier
+        if frontier >= MIN_SWITCH_ENTRIES:
+            cost = min(cost, rough_pull_cost(unexplored, frontier, region_nodes))
+        total += cost
+        frontier = min(frontier * branching, unexplored)
+        explored += frontier
+    else:
+        if hops is None:  # still growing after 1,000 layers: push what is left
+            total += max(region - explored, 0.0)
+    return min(total, region)
+
+
+def forward_threads(plan: QueryPlan, option: Option | None = None) -> int:
+    """Threads for the searches from the candidates that `option` runs.
+
+    The plan's threads when `option` (by default the plan's final option) is
+    estimated to read at least PARALLEL_MIN_ENTRIES entries; smaller searches
+    lose more to starting threads than they gain.
+    """
+    option = plan.final if option is None else option
+    return plan.threads if option.estimated_entries >= PARALLEL_MIN_ENTRIES else 1
+
+
+def _speedup(entries: float, threads: int, efficiency: float) -> float:
+    """Modeled parallel speedup of a search reading `entries` with `threads` threads."""
+    if threads <= 1 or entries < PARALLEL_MIN_ENTRIES:
+        return 1.0
+    return 1.0 + (threads - 1) * efficiency
+
+
+def anchor_search_budget(plan: QueryPlan, scale: float = 1.0) -> int:
+    """Entries the search from the anchors may read before a plan that is not it.
+
+    As many as that search reads in `scale` times the chosen plan's estimated
+    time. Single-threaded that is the plan's estimated entries; with threads
+    the plan's searches from the candidates run in parallel while the search
+    from the anchors gains less, so it gets fewer entries per unit of time.
+    """
+    time = scale * plan.chosen.cost
+    full = 1.0 + (plan.threads - 1) * BACKWARD_EFFICIENCY
+    return math.ceil(time * _speedup(time * full, plan.threads, BACKWARD_EFFICIENCY))
+
+
 def plan_query(
     *,
     query: str,
@@ -286,6 +388,7 @@ def plan_query(
     hit_rate_scale: float = 1.0,
     anchor_region_entries: int | None = None,
     n_isolated: int = 0,
+    threads: int = 1,
 ) -> QueryPlan:
     """Estimate the cost of each way to answer a query and choose one.
 
@@ -326,6 +429,10 @@ def plan_query(
     n_isolated : int, default 0
         Candidates left out because no anchor shares their component;
         recorded in the plan.
+    threads : int, default 1
+        Threads the compiled engine's searches may use. Above 1, options are
+        compared by each side's estimated entries divided by its modeled
+        parallel speedup.
 
     Returns
     -------
@@ -340,6 +447,34 @@ def plan_query(
     share = anchor_volume / m * hit_rate_scale
     per_candidate_degree = candidate_volume / n_candidates if n_candidates else 0.0
     kappa = max(branching_factor, 1.0)
+    # The compiled engines pull layers; only numba runs searches in parallel.
+    compiled = engine in ("numba", "rust")
+    threads = threads if engine == "numba" else 1
+    region_nodes = n_nodes * region / m
+
+    def backward_cost(hops: int | None) -> float:
+        if compiled:
+            return _pulled_backward(anchor_volume, kappa, hops, region, region_nodes)
+        if hops is None:
+            return float(region)
+        return min(region, anchor_volume * _growth(kappa, hops))
+
+    def option(
+        name: str,
+        backward_hops: int | None,
+        forward_hops: int | None,
+        backward: float,
+        forward: float,
+        hit_rate: float | None = None,
+        forward_efficiency: float = FORWARD_EFFICIENCY,
+        backward_efficiency: float = BACKWARD_EFFICIENCY,
+    ) -> Option:
+        time = None
+        if threads > 1:
+            time = backward / _speedup(backward, threads, backward_efficiency) + forward / _speedup(
+                forward, threads, forward_efficiency
+            )
+        return Option(name, backward_hops, forward_hops, float(backward + forward), hit_rate, time)
 
     def forward_cost(labeled_share: float, hops: int | None) -> float:
         # Each search reads about 1 / share entries before meeting a labeled
@@ -357,21 +492,26 @@ def plan_query(
         growth = _growth(kappa, max_hops)
         from_anchors = min(n_anchors * region, anchor_volume * growth)
         from_candidates = min(n_candidates * m, candidate_volume * growth)
-        options.append(Option("candidates", 0, max_hops, float(from_candidates)))
-        options.append(Option("anchors", max_hops, 0, float(from_anchors)))
+        # Only counting from the candidates runs in parallel.
+        options.append(
+            option("candidates", 0, max_hops, 0.0, from_candidates, None, COUNT_EFFICIENCY)
+        )
+        options.append(option("anchors", max_hops, 0, from_anchors, 0.0, None, 0.0, 0.0))
     elif max_hops is None:
-        # Unlimited depth: the search from the anchors reads every entry of its region.
-        options.append(Option("anchors", None, 0, float(region if n_anchors else 0)))
-        options.append(Option("candidates", 0, None, forward_cost(share, None), min(1.0, share)))
+        # Unlimited depth: the search from the anchors covers its whole region.
+        options.append(option("anchors", None, 0, backward_cost(None) if n_anchors else 0.0, 0.0))
+        options.append(
+            option("candidates", 0, None, 0.0, forward_cost(share, None), min(1.0, share))
+        )
     else:
         splits = (0, max_hops) if query == "distance_to" else range(max_hops + 1)
         for h in dict.fromkeys(splits):
-            backward = min(region, anchor_volume * _growth(kappa, h)) if h else 0.0
+            backward = backward_cost(h) if h else 0.0
             f = max_hops - h
             labeled = min(1.0, share * _growth(kappa, h + 1))
             forward = forward_cost(labeled, f) if f else 0.0
             name = "anchors" if h == max_hops else "candidates" if h == 0 else "bidirectional"
-            options.append(Option(name, h, f, float(backward + forward), labeled if f else None))
+            options.append(option(name, h, f, backward, forward, labeled if f else None))
 
     eligible = [o for o in options if strategy in ("auto", o.strategy)]
     if not eligible:
@@ -379,7 +519,7 @@ def plan_query(
             f"strategy {strategy!r} applies to has_within with a hop limit of at least 2"
         )
     # Ties go to the deeper backward search, whose cost is bounded by m.
-    chosen = min(eligible, key=lambda o: (o.estimated_entries, -(o.backward_hops or 0)))
+    chosen = min(eligible, key=lambda o: (o.cost, -(o.backward_hops or 0)))
     return QueryPlan(
         query=query,
         max_hops=max_hops,
@@ -395,4 +535,5 @@ def plan_query(
         chosen=chosen,
         anchor_region_share=region / m,
         n_isolated=n_isolated,
+        threads=threads,
     )

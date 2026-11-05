@@ -3,6 +3,7 @@
 from spiderpandas._config import get_option, option_context, set_option
 from spiderpandas._engines import available_engines
 from spiderpandas._planner import QueryPlan
+from spiderpandas._warmup import warmup
 from spiderpandas.classes import ClassSpec, cls
 from spiderpandas.graph import Graph
 from spiderpandas.prepared import PreparedAnchors
@@ -22,4 +23,5 @@ __all__ = [
     "get_option",
     "option_context",
     "set_option",
+    "warmup",
 ]

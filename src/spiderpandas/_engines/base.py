@@ -16,6 +16,25 @@ import numpy.typing as npt
 
 UNREACHED = -1
 
+# The compiled engine's search from the anchors prices pulling a layer once
+# the layer reads at least MIN_SWITCH_ENTRIES entries, counting the check of
+# one node's label as PULL_SCAN_COST entries; the planner models the same rule.
+MIN_SWITCH_ENTRIES = 1 << 16
+PULL_SCAN_COST = 0.125
+
+
+def rough_pull_cost(unexplored: float, frontier_entries: float, n_nodes: float) -> float:
+    """Entries a pulled layer reads if every unreached node had the mean row length.
+
+    Each unreached node reads about min(r_v, m / F) entries of its reverse
+    row for a frontier reading F entries, which at the mean row length sums
+    to U * min(1, n / F) over U unexplored entries; checking every label adds
+    PULL_SCAN_COST * n. Skewed row lengths only lower the true sum, since
+    min(r, m / F) is concave in r.
+    """
+    return unexplored * min(1.0, n_nodes / max(frontier_entries, 1.0)) + PULL_SCAN_COST * n_nodes
+
+
 IndexArray = npt.NDArray[np.integer]
 BoolArray = npt.NDArray[np.bool_]
 DistanceArray = npt.NDArray[np.int64]
@@ -92,7 +111,8 @@ class Workspace:
     The distance array a multi-source search returns with a workspace is the
     workspace's own label array. It stays valid until the next multi-source
     search with the same workspace or :meth:`reset_labels`, which clears only
-    the entries the search set.
+    the entries the search set, or every entry after a search that pulled
+    layers and so labeled most of the graph.
 
     Parameters
     ----------
@@ -108,10 +128,23 @@ class Workspace:
         self.labels: DistanceArray | None = None
         self.order: DistanceArray | None = None
         self.labeled = 0
+        # Frontier bitmaps and node flags of pulled and parallel layers.
+        self.bits: DistanceArray | None = None
+        self.flags: npt.NDArray[np.uint8] | None = None
+        # Per-thread visit stamps and queues of parallel per-candidate searches.
+        self.thread_stamps: npt.NDArray[np.int32] | None = None
+        self.thread_queues: npt.NDArray[np.int32] | None = None
+        self.thread_searches = 0
 
     def reset_labels(self) -> None:
-        """Return every label set by the last multi-source search to ``UNREACHED``."""
-        if self.labels is not None and self.order is not None and self.labeled:
+        """Return every label set by the last multi-source search to ``UNREACHED``.
+
+        ``labeled`` is the number of labels to clear, listed first in
+        ``order``, or -1 to clear them all.
+        """
+        if self.labels is not None and self.labeled < 0:
+            self.labels.fill(UNREACHED)
+        elif self.labels is not None and self.order is not None and self.labeled:
             self.labels[self.order[: self.labeled]] = UNREACHED
         self.labeled = 0
 
@@ -133,6 +166,8 @@ class MultiSourceKernel(Protocol):
         max_hops: int | None = ...,
         workspace: Workspace | None = ...,
         max_entries: int | None = ...,
+        transpose: tuple[IndexArray, IndexArray] | None = ...,
+        threads: int = ...,
     ) -> SearchResult: ...
 
 
@@ -147,13 +182,25 @@ class PerCandidateKernel(Protocol):
         forward_hops: int | None = ...,
         reach_only: bool = ...,
         workspace: Workspace | None = ...,
+        threads: int = ...,
     ) -> CandidateResult: ...
 
 
 SourceCountKernel = Callable[[IndexArray, IndexArray, IndexArray, IndexArray, int], CountResult]
-CandidateCountKernel = Callable[
-    [IndexArray, IndexArray, BoolArray, IndexArray, IndexArray], CountResult
-]
+
+
+class CandidateCountKernel(Protocol):
+    def __call__(
+        self,
+        indptr: IndexArray,
+        indices: IndexArray,
+        is_anchor: BoolArray,
+        candidates: IndexArray,
+        limits: IndexArray,
+        threads: int = ...,
+    ) -> CountResult: ...
+
+
 ComponentKernel = Callable[[IndexArray, IndexArray], DistanceArray]
 
 
@@ -166,25 +213,31 @@ class Engine:
     name : str
         Engine name, as accepted by the ``compute.engine`` option.
     multi_source_bfs : callable
-        ``(indptr, indices, sources, max_hops, workspace, max_entries) ->
-        SearchResult``. One search from every source at once; each adjacency
-        entry is read at most once. `sources` is a positional boolean mask or
-        an array of positions. With `max_entries`, a layer is kept only if
-        the entries read by the end of it stay within that budget; the search
-        stops at the first layer that would exceed it.
+        ``(indptr, indices, sources, max_hops, workspace, max_entries,
+        transpose, threads) -> SearchResult``. One search from every source
+        at once; each adjacency entry is read at most once. `sources` is a
+        positional boolean mask or an array of positions. With `max_entries`,
+        a layer is kept only if the entries read by the end of it stay within
+        that budget; the search stops at the first layer that would exceed
+        it. `transpose`, the reverse adjacency, lets an engine pull large
+        layers from the unreached nodes; `threads` caps the threads it may
+        use. Engines may ignore both.
     per_candidate_bfs : callable
         ``(indptr, indices, target, candidates, max_hops, forward_hops,
-        reach_only, workspace) -> CandidateResult``. One search per candidate toward
-        nodes with known distances to the anchors, each stopping once it
-        cannot improve, or at the first labeled node when `reach_only`.
+        reach_only, workspace, threads) -> CandidateResult``. One search per
+        candidate toward nodes with known distances to the anchors, each
+        stopping once it cannot improve, or at the first labeled node when
+        `reach_only`. `threads` caps the threads it may use; engines may
+        ignore it.
     count_from_anchors : callable
         ``(indptr, indices, anchors, limits, n_nodes) -> CountResult``. One
         search per anchor over the backward adjacency; row ``v`` of the result
         counts the anchors whose search reached ``v``.
     count_from_candidates : callable
-        ``(indptr, indices, is_anchor, candidates, limits) -> CountResult``.
-        One search per candidate over the forward adjacency, counting the
-        anchors it reaches.
+        ``(indptr, indices, is_anchor, candidates, limits, threads) ->
+        CountResult``. One search per candidate over the forward adjacency,
+        counting the anchors it reaches. `threads` as for
+        `per_candidate_bfs`.
     weak_components : callable
         ``(indptr, indices) -> labels``. Weakly connected component of every
         node, numbered from 0.

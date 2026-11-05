@@ -49,6 +49,8 @@ def multi_source_bfs(
     max_hops: int | None = None,
     workspace: Workspace | None = None,
     max_entries: int | None = None,
+    transpose: tuple[IndexArray, IndexArray] | None = None,
+    threads: int = 1,
 ) -> SearchResult:
     """Search outward from every source at once.
 
@@ -72,6 +74,10 @@ def multi_source_bfs(
         many, at the end of a layer here (the compiled engine stops inside
         it), and reports itself truncated if nodes remained to expand. Every
         label is exact; nodes beyond `layers` hops may be unlabeled.
+    transpose : tuple of numpy.ndarray, optional
+        Ignored; this engine always expands the frontier.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------
@@ -115,6 +121,7 @@ def per_candidate_bfs(
     forward_hops: int | None = None,
     reach_only: bool = False,
     workspace: Workspace | None = None,
+    threads: int = 1,
 ) -> CandidateResult:
     """Search separately from each candidate toward labeled nodes.
 
@@ -146,6 +153,8 @@ def per_candidate_bfs(
         which is all a reach query needs.
     workspace : Workspace, optional
         Ignored; this engine needs no scratch space between searches.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------
@@ -243,6 +252,7 @@ def count_from_candidates(
     is_anchor: BoolArray,
     candidates: IndexArray,
     limits: IndexArray,
+    threads: int = 1,
 ) -> CountResult:
     """Count the anchors within each hop limit of each candidate.
 
@@ -258,6 +268,8 @@ def count_from_candidates(
         Positions to count for.
     limits : numpy.ndarray of int
         Hop limits, sorted ascending.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------

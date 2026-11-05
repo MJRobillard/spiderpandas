@@ -11,7 +11,7 @@ import pandas as pd
 from spiderpandas._config import get_option
 from spiderpandas._engines import get_engine
 from spiderpandas._engines.base import UNREACHED, Workspace
-from spiderpandas._planner import plan_query
+from spiderpandas._planner import forward_threads, plan_query
 
 if TYPE_CHECKING:
     from spiderpandas.graph import Graph, SearchDirection, Selection
@@ -58,14 +58,9 @@ class PreparedAnchors:
     def _labels_to(self, depth: int, engine: str) -> npt.NDArray[np.int64]:
         """Labels exact out to at least `depth` hops, searching deeper only when needed."""
         if self._labels is None or depth > self._depth:
-            backward, _ = self.graph._adjacencies(self.direction)
-            self._labels = (
-                get_engine(engine)
-                .multi_source_bfs(
-                    backward.indptr, backward.indices, self._positions, depth, self._workspace
-                )
-                .distance
-            )
+            self._labels = self.graph._from_anchors(
+                get_engine(engine), self.direction, self._positions, depth, self._workspace
+            ).distance
             self._depth = depth
         return self._labels
 
@@ -127,6 +122,7 @@ class PreparedAnchors:
             branching_factor=g._branching_factor(self.direction),
             anchor_region_entries=self._region_entries,
             n_isolated=len(positions) - len(searched),
+            threads=get_option("compute.threads"),
         )
         reached = np.zeros(len(positions), dtype=bool)
         if len(searched):
@@ -149,6 +145,7 @@ class PreparedAnchors:
                         forward_hops,
                         True,
                         self._workspace,
+                        threads=forward_threads(plan, plan.chosen),
                     )
                     .distance
                     != UNREACHED
