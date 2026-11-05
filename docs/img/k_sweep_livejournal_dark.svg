@@ -1,0 +1,260 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif" role="img" aria-label="LiveJournal: query time and exposure by hop limit k, three anchor sets">
+<rect width="960" height="620" rx="8" fill="#1a1a19"/>
+<text x="24.0" y="36.0" fill="#f0efec" font-size="17" font-weight="600" text-anchor="start">LiveJournal: spiderpandas stays flat in k while the alternatives climb</text>
+<text x="24.0" y="58.0" fill="#c3c2b7" font-size="13" font-weight="400" text-anchor="start">1,000 random candidates; 4.8M users, 68.5M edges; single-threaded; median of repeated runs, with the interquartile range</text>
+<line x1="24" y1="84" x2="42" y2="84" stroke="#3987e5" stroke-width="2" stroke-linecap="round"/>
+<circle cx="33" cy="84" r="3.5" fill="#3987e5"/>
+<text x="48.0" y="88.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="start">spiderpandas has_within</text>
+<line x1="219.79999999999998" y1="84" x2="237.79999999999998" y2="84" stroke="#d95926" stroke-width="2" stroke-linecap="round"/>
+<circle cx="228.79999999999998" cy="84" r="3.5" fill="#d95926"/>
+<text x="243.8" y="88.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="start">igraph, faster of per-candidate and per-anchor</text>
+<line x1="567.4" y1="84" x2="585.4" y2="84" stroke="#199e70" stroke-width="2" stroke-linecap="round"/>
+<circle cx="576.4" cy="84" r="3.5" fill="#199e70"/>
+<text x="591.4" y="88.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="start">scipy depth-limited Dijkstra</text>
+<text x="84.0" y="128.0" fill="#f0efec" font-size="13" font-weight="600" text-anchor="start">4,847 anchors, uniform</text>
+<text x="24.0" y="150.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="start">Query time (log scale)</text>
+<text x="24.0" y="454.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="start">Candidates with an anchor within k hops</text>
+<line x1="84.0" y1="408.0" x2="338.0" y2="408.0" stroke="#383835" stroke-width="1"/>
+<text x="76.0" y="412.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="84.0" y1="360.0" x2="338.0" y2="360.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="364.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="84.0" y1="312.0" x2="338.0" y2="312.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="316.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">100 ms</text>
+<line x1="84.0" y1="264.0" x2="338.0" y2="264.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="268.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">1 s</text>
+<line x1="84.0" y1="216.0" x2="338.0" y2="216.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="220.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">10 s</text>
+<line x1="84.0" y1="168.0" x2="338.0" y2="168.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="172.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">100 s</text>
+<line x1="84.0" y1="548.0" x2="338.0" y2="548.0" stroke="#383835" stroke-width="1"/>
+<text x="76.0" y="552.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">0</text>
+<line x1="84.0" y1="508.0" x2="338.0" y2="508.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="512.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">500</text>
+<line x1="84.0" y1="468.0" x2="338.0" y2="468.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="76.0" y="472.0" fill="#898781" font-size="11" font-weight="400" text-anchor="end">1,000</text>
+<text x="84.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="84.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="120.3" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="120.3" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="156.6" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="156.6" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="192.9" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="192.9" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="229.1" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="229.1" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="265.4" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="265.4" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="301.7" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="301.7" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="338.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="338.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="211.0" y="584.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="middle">Hop limit k</text>
+<polygon points="84.0,372.1 120.3,366.2 156.6,364.9 192.9,361.1 229.1,366.3 265.4,356.7 301.7,366.0 338.0,360.1 338.0,367.0 301.7,370.3 265.4,359.9 229.1,369.4 192.9,368.1 156.6,370.4 120.3,373.3 84.0,378.6" fill="#3987e5" fill-opacity="0.14"/>
+<polyline points="84.0,333.9 120.3,303.6 156.6,242.3 192.9,180.5 229.1,178.6" fill="none" stroke="#d95926" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="84.0" y1="338.7" x2="84.0" y2="333.3" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="84.0" cy="333.9" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 1: median 34.9 ms (IQR 27.7 ms to 35.9 ms, 30 runs)</title></circle>
+<line x1="120.3" y1="304.3" x2="120.3" y2="302.8" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="120.3" cy="303.6" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 2: median 149.7 ms (IQR 144.6 ms to 155.5 ms, 30 runs)</title></circle>
+<line x1="156.6" y1="242.9" x2="156.6" y2="241.7" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="156.6" cy="242.3" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 3: median 2.83 s (IQR 2.75 s to 2.92 s, 7 runs)</title></circle>
+<line x1="192.9" y1="180.7" x2="192.9" y2="180.3" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="192.9" cy="180.5" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 4: median 54.92 s (IQR 54.32 s to 55.52 s, 2 runs)</title></circle>
+<circle cx="229.1" cy="178.6" r="4" fill="#1a1a19" stroke="#d95926" stroke-width="2"><title>igraph per-candidate, k = 5: passed 60 s</title></circle>
+<text x="229.1" y="168.6" fill="#c3c2b7" font-size="11" font-weight="400" text-anchor="middle">&gt; 60 s</text>
+<polyline points="84.0,268.0 120.3,257.8 156.6,245.1 192.9,241.7 229.1,238.8 265.4,239.7 301.7,239.8 338.0,240.8" fill="none" stroke="#199e70" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="84.0" y1="268.8" x2="84.0" y2="263.5" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="84.0" cy="268.0" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 1: median 826.3 ms (IQR 794.9 ms to 1.02 s, 22 runs)</title></circle>
+<line x1="120.3" y1="258.9" x2="120.3" y2="256.5" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="120.3" cy="257.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 2: median 1.35 s (IQR 1.28 s to 1.43 s, 15 runs)</title></circle>
+<line x1="156.6" y1="246.0" x2="156.6" y2="244.9" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="156.6" cy="245.1" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 3: median 2.47 s (IQR 2.38 s to 2.50 s, 9 runs)</title></circle>
+<line x1="192.9" y1="241.9" x2="192.9" y2="240.9" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="192.9" cy="241.7" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 4: median 2.91 s (IQR 2.89 s to 3.02 s, 7 runs)</title></circle>
+<line x1="229.1" y1="241.4" x2="229.1" y2="236.9" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="229.1" cy="238.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 5: median 3.35 s (IQR 2.96 s to 3.67 s, 6 runs)</title></circle>
+<line x1="265.4" y1="239.9" x2="265.4" y2="237.9" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="265.4" cy="239.7" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 6: median 3.21 s (IQR 3.17 s to 3.50 s, 6 runs)</title></circle>
+<line x1="301.7" y1="241.3" x2="301.7" y2="238.5" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="301.7" cy="239.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 7: median 3.20 s (IQR 2.98 s to 3.40 s, 7 runs)</title></circle>
+<line x1="338.0" y1="241.0" x2="338.0" y2="240.5" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="338.0" cy="240.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 8: median 3.05 s (IQR 3.02 s to 3.09 s, 7 runs)</title></circle>
+<polyline points="84.0,374.5 120.3,369.7 156.6,368.7 192.9,364.2 229.1,368.8 265.4,358.3 301.7,368.3 338.0,361.4" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="374.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 1: median 5.0 ms (IQR 4.1 ms to 5.6 ms, 30 runs)</title></circle>
+<circle cx="120.3" cy="369.7" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 2: median 6.3 ms (IQR 5.3 ms to 7.4 ms, 30 runs)</title></circle>
+<circle cx="156.6" cy="368.7" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 3: median 6.6 ms (IQR 6.1 ms to 7.9 ms, 30 runs)</title></circle>
+<circle cx="192.9" cy="364.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 4: median 8.2 ms (IQR 6.8 ms to 9.5 ms, 30 runs)</title></circle>
+<circle cx="229.1" cy="368.8" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 5: median 6.6 ms (IQR 6.4 ms to 7.4 ms, 30 runs)</title></circle>
+<circle cx="265.4" cy="358.3" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 6: median 10.9 ms (IQR 10.1 ms to 11.7 ms, 30 runs)</title></circle>
+<circle cx="301.7" cy="368.3" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 7: median 6.7 ms (IQR 6.1 ms to 7.5 ms, 30 runs)</title></circle>
+<circle cx="338.0" cy="361.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 8: median 9.4 ms (IQR 7.2 ms to 10.0 ms, 30 runs)</title></circle>
+<polyline points="84.0,546.5 120.3,530.2 156.6,495.4 192.9,481.2 229.1,479.8 265.4,479.2 301.7,479.2 338.0,479.2" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="546.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 1: 19 of 1,000 exposed</title></circle>
+<circle cx="120.3" cy="530.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 2: 223 of 1,000 exposed</title></circle>
+<circle cx="156.6" cy="495.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 3: 657 of 1,000 exposed</title></circle>
+<circle cx="192.9" cy="481.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 4: 835 of 1,000 exposed</title></circle>
+<circle cx="229.1" cy="479.8" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 5: 853 of 1,000 exposed</title></circle>
+<circle cx="265.4" cy="479.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 6: 860 of 1,000 exposed</title></circle>
+<circle cx="301.7" cy="479.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 7: 860 of 1,000 exposed</title></circle>
+<circle cx="338.0" cy="479.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 8: 860 of 1,000 exposed</title></circle>
+<text x="338.0" y="299.1" fill="#f0efec" font-size="12" font-weight="600" text-anchor="end">325× faster at k = 8</text>
+<text x="338.0" y="315.1" fill="#c3c2b7" font-size="11" font-weight="400" text-anchor="end">quartile range 303–431×</text>
+<text x="374.0" y="128.0" fill="#f0efec" font-size="13" font-weight="600" text-anchor="start">4,847 anchors, clustered</text>
+<line x1="374.0" y1="408.0" x2="628.0" y2="408.0" stroke="#383835" stroke-width="1"/>
+<line x1="374.0" y1="360.0" x2="628.0" y2="360.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="312.0" x2="628.0" y2="312.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="264.0" x2="628.0" y2="264.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="216.0" x2="628.0" y2="216.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="168.0" x2="628.0" y2="168.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="548.0" x2="628.0" y2="548.0" stroke="#383835" stroke-width="1"/>
+<line x1="374.0" y1="508.0" x2="628.0" y2="508.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="374.0" y1="468.0" x2="628.0" y2="468.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="374.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="374.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="410.3" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="410.3" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="446.6" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="446.6" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="482.9" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="482.9" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="519.1" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="519.1" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="555.4" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="555.4" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="591.7" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="591.7" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="628.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="628.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="501.0" y="584.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="middle">Hop limit k</text>
+<polygon points="374.0,378.3 410.3,359.2 446.6,357.0 482.9,368.8 519.1,368.5 555.4,368.6 591.7,368.2 628.0,353.7 628.0,362.3 591.7,372.5 555.4,371.9 519.1,372.2 482.9,371.9 446.6,363.8 410.3,362.9 374.0,381.0" fill="#3987e5" fill-opacity="0.14"/>
+<polyline points="374.0,359.1 410.3,310.3 446.6,240.1 482.9,186.1 519.1,178.6" fill="none" stroke="#d95926" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="374.0" y1="359.5" x2="374.0" y2="358.3" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="374.0" cy="359.1" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 1: median 10.5 ms (IQR 10.3 ms to 10.9 ms, 30 runs)</title></circle>
+<line x1="410.3" y1="312.0" x2="410.3" y2="308.8" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="410.3" cy="310.3" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 2: median 108.3 ms (IQR 100.2 ms to 116.3 ms, 30 runs)</title></circle>
+<line x1="446.6" y1="241.3" x2="446.6" y2="238.2" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="446.6" cy="240.1" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 3: median 3.14 s (IQR 2.97 s to 3.44 s, 7 runs)</title></circle>
+<line x1="482.9" y1="186.1" x2="482.9" y2="186.1" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="482.9" cy="186.1" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-candidate, k = 4: median 41.88 s (IQR 41.87 s to 41.88 s, 2 runs)</title></circle>
+<circle cx="519.1" cy="178.6" r="4" fill="#1a1a19" stroke="#d95926" stroke-width="2"><title>igraph per-candidate, k = 5: passed 60 s</title></circle>
+<text x="519.1" y="168.6" fill="#c3c2b7" font-size="11" font-weight="400" text-anchor="middle">&gt; 60 s</text>
+<polyline points="374.0,268.1 410.3,255.5 446.6,242.6 482.9,248.4 519.1,248.9 555.4,248.3 591.7,248.3 628.0,248.3" fill="none" stroke="#199e70" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="374.0" y1="268.9" x2="374.0" y2="264.2" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="374.0" cy="268.1" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 1: median 822.3 ms (IQR 790.7 ms to 989.1 ms, 23 runs)</title></circle>
+<line x1="410.3" y1="256.9" x2="410.3" y2="253.7" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="410.3" cy="255.5" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 2: median 1.50 s (IQR 1.41 s to 1.64 s, 14 runs)</title></circle>
+<line x1="446.6" y1="242.8" x2="446.6" y2="241.0" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="446.6" cy="242.6" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 3: median 2.79 s (IQR 2.77 s to 3.01 s, 8 runs)</title></circle>
+<line x1="482.9" y1="248.9" x2="482.9" y2="247.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="482.9" cy="248.4" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 4: median 2.12 s (IQR 2.06 s to 2.17 s, 10 runs)</title></circle>
+<line x1="519.1" y1="249.1" x2="519.1" y2="248.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="519.1" cy="248.9" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 5: median 2.06 s (IQR 2.04 s to 2.08 s, 10 runs)</title></circle>
+<line x1="555.4" y1="249.0" x2="555.4" y2="246.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="555.4" cy="248.3" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 6: median 2.12 s (IQR 2.05 s to 2.28 s, 10 runs)</title></circle>
+<line x1="591.7" y1="248.9" x2="591.7" y2="246.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="591.7" cy="248.3" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 7: median 2.12 s (IQR 2.07 s to 2.28 s, 10 runs)</title></circle>
+<line x1="628.0" y1="249.1" x2="628.0" y2="246.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="628.0" cy="248.3" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 8: median 2.12 s (IQR 2.04 s to 2.28 s, 10 runs)</title></circle>
+<polyline points="374.0,380.0 410.3,361.6 446.6,360.5 482.9,370.5 519.1,371.5 555.4,370.4 591.7,370.8 628.0,357.4" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="374.0" cy="380.0" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 1: median 3.8 ms (IQR 3.6 ms to 4.2 ms, 30 runs)</title></circle>
+<circle cx="410.3" cy="361.6" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 2: median 9.3 ms (IQR 8.7 ms to 10.4 ms, 30 runs)</title></circle>
+<circle cx="446.6" cy="360.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 3: median 9.8 ms (IQR 8.3 ms to 11.5 ms, 30 runs)</title></circle>
+<circle cx="482.9" cy="370.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 4: median 6.0 ms (IQR 5.6 ms to 6.6 ms, 30 runs)</title></circle>
+<circle cx="519.1" cy="371.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 5: median 5.8 ms (IQR 5.6 ms to 6.6 ms, 30 runs)</title></circle>
+<circle cx="555.4" cy="370.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 6: median 6.1 ms (IQR 5.6 ms to 6.6 ms, 30 runs)</title></circle>
+<circle cx="591.7" cy="370.8" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 7: median 6.0 ms (IQR 5.5 ms to 6.8 ms, 30 runs)</title></circle>
+<circle cx="628.0" cy="357.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 8: median 11.3 ms (IQR 9.0 ms to 13.5 ms, 30 runs)</title></circle>
+<polyline points="374.0,545.1 410.3,523.4 446.6,490.2 482.9,480.9 519.1,479.7 555.4,479.4 591.7,479.4 628.0,479.3" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="374.0" cy="545.1" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 1: 36 of 1,000 exposed</title></circle>
+<circle cx="410.3" cy="523.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 2: 307 of 1,000 exposed</title></circle>
+<circle cx="446.6" cy="490.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 3: 722 of 1,000 exposed</title></circle>
+<circle cx="482.9" cy="480.9" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 4: 839 of 1,000 exposed</title></circle>
+<circle cx="519.1" cy="479.7" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 5: 854 of 1,000 exposed</title></circle>
+<circle cx="555.4" cy="479.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 6: 857 of 1,000 exposed</title></circle>
+<circle cx="591.7" cy="479.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 7: 858 of 1,000 exposed</title></circle>
+<circle cx="628.0" cy="479.3" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 8: 859 of 1,000 exposed</title></circle>
+<text x="628.0" y="300.8" fill="#f0efec" font-size="12" font-weight="600" text-anchor="end">187× faster at k = 8</text>
+<text x="628.0" y="316.8" fill="#c3c2b7" font-size="11" font-weight="400" text-anchor="end">quartile range 151–254×</text>
+<text x="664.0" y="128.0" fill="#f0efec" font-size="13" font-weight="600" text-anchor="start">10 anchors</text>
+<line x1="664.0" y1="408.0" x2="918.0" y2="408.0" stroke="#383835" stroke-width="1"/>
+<line x1="664.0" y1="360.0" x2="918.0" y2="360.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="312.0" x2="918.0" y2="312.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="264.0" x2="918.0" y2="264.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="216.0" x2="918.0" y2="216.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="168.0" x2="918.0" y2="168.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="548.0" x2="918.0" y2="548.0" stroke="#383835" stroke-width="1"/>
+<line x1="664.0" y1="508.0" x2="918.0" y2="508.0" stroke="#2c2c2a" stroke-width="1"/>
+<line x1="664.0" y1="468.0" x2="918.0" y2="468.0" stroke="#2c2c2a" stroke-width="1"/>
+<text x="664.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="664.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="700.3" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="700.3" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="736.6" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="736.6" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="772.9" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="772.9" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="809.1" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="809.1" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="845.4" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="845.4" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="881.7" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="881.7" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="918.0" y="424.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="918.0" y="564.0" fill="#898781" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="791.0" y="584.0" fill="#c3c2b7" font-size="12" font-weight="400" text-anchor="middle">Hop limit k</text>
+<polygon points="664.0,400.6 700.3,402.7 736.6,388.3 772.9,369.5 809.1,358.6 845.4,357.4 881.7,357.5 918.0,363.4 918.0,369.5 881.7,365.7 845.4,362.6 809.1,363.0 772.9,372.6 736.6,392.4 700.3,404.7 664.0,403.7" fill="#3987e5" fill-opacity="0.14"/>
+<polyline points="664.0,378.8 700.3,375.4 736.6,340.4 772.9,260.1 809.1,216.6 845.4,192.7 881.7,186.0 918.0,184.6" fill="none" stroke="#d95926" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="664.0" y1="380.1" x2="664.0" y2="376.7" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="664.0" cy="378.8" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 1: median 4.1 ms (IQR 3.8 ms to 4.5 ms, 30 runs)</title></circle>
+<line x1="700.3" y1="376.4" x2="700.3" y2="373.9" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="700.3" cy="375.4" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 2: median 4.8 ms (IQR 4.5 ms to 5.1 ms, 30 runs)</title></circle>
+<line x1="736.6" y1="341.0" x2="736.6" y2="339.4" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="736.6" cy="340.4" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 3: median 25.6 ms (IQR 24.9 ms to 26.9 ms, 30 runs)</title></circle>
+<line x1="772.9" y1="261.9" x2="772.9" y2="258.1" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="772.9" cy="260.1" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 4: median 1.20 s (IQR 1.10 s to 1.33 s, 17 runs)</title></circle>
+<line x1="809.1" y1="217.4" x2="809.1" y2="215.5" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="809.1" cy="216.6" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 5: median 9.70 s (IQR 9.34 s to 10.23 s, 3 runs)</title></circle>
+<line x1="845.4" y1="192.8" x2="845.4" y2="192.5" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="845.4" cy="192.7" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 6: median 30.60 s (IQR 30.39 s to 30.82 s, 2 runs)</title></circle>
+<line x1="881.7" y1="186.0" x2="881.7" y2="185.9" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="881.7" cy="186.0" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 7: median 42.24 s (IQR 42.14 s to 42.33 s, 2 runs)</title></circle>
+<line x1="918.0" y1="185.0" x2="918.0" y2="184.3" stroke="#d95926" stroke-width="1.5"/>
+<circle cx="918.0" cy="184.6" r="4" fill="#d95926" stroke="#1a1a19" stroke-width="2"><title>igraph per-anchor union, k = 8: median 45.05 s (IQR 44.34 s to 45.77 s, 2 runs)</title></circle>
+<polyline points="664.0,276.8 700.3,278.3 736.6,276.7 772.9,264.5 809.1,243.8 845.4,241.1 881.7,239.7 918.0,236.3" fill="none" stroke="#199e70" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="664.0" y1="279.1" x2="664.0" y2="271.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="664.0" cy="276.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 1: median 540.3 ms (IQR 483.7 ms to 686.8 ms, 30 runs)</title></circle>
+<line x1="700.3" y1="279.0" x2="700.3" y2="275.3" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="700.3" cy="278.3" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 2: median 503.8 ms (IQR 487.6 ms to 581.0 ms, 30 runs)</title></circle>
+<line x1="736.6" y1="277.1" x2="736.6" y2="275.6" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="736.6" cy="276.7" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 3: median 543.3 ms (IQR 532.2 ms to 574.2 ms, 30 runs)</title></circle>
+<line x1="772.9" y1="265.0" x2="772.9" y2="261.1" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="772.9" cy="264.5" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 4: median 977.3 ms (IQR 953.6 ms to 1.15 s, 20 runs)</title></circle>
+<line x1="809.1" y1="244.2" x2="809.1" y2="242.1" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="809.1" cy="243.8" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 5: median 2.64 s (IQR 2.58 s to 2.86 s, 8 runs)</title></circle>
+<line x1="845.4" y1="241.9" x2="845.4" y2="240.7" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="845.4" cy="241.1" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 6: median 3.00 s (IQR 2.89 s to 3.06 s, 7 runs)</title></circle>
+<line x1="881.7" y1="240.3" x2="881.7" y2="238.8" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="881.7" cy="239.7" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 7: median 3.21 s (IQR 3.11 s to 3.35 s, 7 runs)</title></circle>
+<line x1="918.0" y1="240.3" x2="918.0" y2="233.7" stroke="#199e70" stroke-width="1.5"/>
+<circle cx="918.0" cy="236.3" r="4" fill="#199e70" stroke="#1a1a19" stroke-width="2"><title>scipy depth-limited Dijkstra, k = 8: median 3.77 s (IQR 3.11 s to 4.27 s, 6 runs)</title></circle>
+<polyline points="664.0,402.3 700.3,404.0 736.6,390.0 772.9,371.2 809.1,362.5 845.4,360.7 881.7,359.8 918.0,367.6" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="664.0" cy="402.3" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 1: median 1.3 ms (IQR 1.2 ms to 1.4 ms, 30 runs)</title></circle>
+<circle cx="700.3" cy="404.0" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 2: median 1.2 ms (IQR 1.2 ms to 1.3 ms, 30 runs)</title></circle>
+<circle cx="736.6" cy="390.0" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 3: median 2.4 ms (IQR 2.1 ms to 2.6 ms, 30 runs)</title></circle>
+<circle cx="772.9" cy="371.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 4: median 5.8 ms (IQR 5.5 ms to 6.3 ms, 30 runs)</title></circle>
+<circle cx="809.1" cy="362.5" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 5: median 8.9 ms (IQR 8.7 ms to 10.7 ms, 30 runs)</title></circle>
+<circle cx="845.4" cy="360.7" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 6: median 9.7 ms (IQR 8.8 ms to 11.3 ms, 30 runs)</title></circle>
+<circle cx="881.7" cy="359.8" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 7: median 10.1 ms (IQR 7.6 ms to 11.3 ms, 30 runs)</title></circle>
+<circle cx="918.0" cy="367.6" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>spiderpandas, k = 8: median 7.0 ms (IQR 6.3 ms to 8.5 ms, 30 runs)</title></circle>
+<polyline points="664.0,548.0 700.3,547.8 736.6,544.2 772.9,520.9 809.1,489.7 845.4,480.9 881.7,479.6 918.0,479.4" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="664.0" cy="548.0" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 1: 0 of 1,000 exposed</title></circle>
+<circle cx="700.3" cy="547.8" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 2: 2 of 1,000 exposed</title></circle>
+<circle cx="736.6" cy="544.2" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 3: 47 of 1,000 exposed</title></circle>
+<circle cx="772.9" cy="520.9" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 4: 339 of 1,000 exposed</title></circle>
+<circle cx="809.1" cy="489.7" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 5: 729 of 1,000 exposed</title></circle>
+<circle cx="845.4" cy="480.9" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 6: 839 of 1,000 exposed</title></circle>
+<circle cx="881.7" cy="479.6" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 7: 855 of 1,000 exposed</title></circle>
+<circle cx="918.0" cy="479.4" r="4" fill="#3987e5" stroke="#1a1a19" stroke-width="2"><title>k = 8: 858 of 1,000 exposed</title></circle>
+<text x="918.0" y="299.9" fill="#f0efec" font-size="12" font-weight="600" text-anchor="end">542× faster at k = 8</text>
+<text x="918.0" y="315.9" fill="#c3c2b7" font-size="11" font-weight="400" text-anchor="end">quartile range 366–674×</text>
+<text x="24.0" y="604.0" fill="#898781" font-size="11" font-weight="400" text-anchor="start">Ratios compare medians from the same run; the range pairs the quartiles. Data: benchmarks/results/k_sweep_livejournal_competitors_all_k.csv</text>
+</svg>

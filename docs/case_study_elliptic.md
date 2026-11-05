@@ -35,8 +35,7 @@ the rest are scored.
    distinct anchors are within 1, 2 and 3 hops. That is 28 features:
 
    ```python
-   g.features({"illicit_out": illicit, "licit_out": licit},
-              ks=[1, 2, 3], counts=True, direction="out")
+   g.features({"illicit_out": illicit, "licit_out": licit}, ks=[1, 2, 3], counts=True, direction="out")
    # and the same with direction="in"
    ```
 

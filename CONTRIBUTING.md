@@ -29,8 +29,11 @@ Every pull request must pass the same checks CI runs:
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting
 uv run mypy                  # strict type checking of src/
-uv run pytest --cov          # tests, doctests and coverage
+uv run pytest --cov --ignore=tests/test_random_graph_speed.py  # tests, doctests, coverage
 ```
+
+`tests/test_random_graph_speed.py` is a benchmark that takes minutes at full
+size. It skips itself unless the `bench` group is installed.
 
 ## The testing contract
 
@@ -51,14 +54,16 @@ When you add a query or a strategy:
 ## Engines
 
 Searches run on interchangeable engines in `src/spiderpandas/_engines/`:
-`numpy` (the always-available reference) and `numba` (compiled, from the
-`fast` extra). Every engine implements the same kernels and must pass the same
+`numpy` (the always-available reference), `numba` (compiled, from the `fast`
+extra) and `rust` (experimental and opt-in, available where the separate
+`spider_rust` package is installed). Every engine implements the same kernels and must pass the same
 oracle tests, which run once per installed engine. When changing a numba
 kernel:
 
 - Debug it as plain Python with `NUMBA_DISABLE_JIT=1 uv run pytest tests/test_engines.py`.
-- Keep it single-threaded unless the change is explicitly about parallelism, so
-  benchmarks keep comparing algorithms rather than core counts.
+- Keep the default single-threaded. Parallel paths are opt-in through
+  `compute.threads` (default 1), so benchmarks keep comparing algorithms rather
+  than core counts.
 - Benchmarks need `uv sync --extra fast --group bench`.
 
 ## Style
