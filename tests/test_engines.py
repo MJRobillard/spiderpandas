@@ -123,7 +123,10 @@ def switching(mode: str):
     """
     from spiderpandas._engines import numba_engine
 
-    settings = {"MIN_SWITCH_ENTRIES": 0, "GATE": 1 << 40}
+    # GATE far above these graphs' entry counts opens the gate on every layer, yet
+    # small enough that entries * GATE fits int32 with NUMBA_DISABLE_JIT, where
+    # plain NumPy scalars raise or wrap instead of widening as compiled code does.
+    settings = {"MIN_SWITCH_ENTRIES": 0, "GATE": 1 << 20}
     if mode == "pull":
         settings["rough_pull_cost"] = lambda *args: -1.0
     elif mode == "alternate":
