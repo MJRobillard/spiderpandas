@@ -162,9 +162,12 @@ class Libraries:
             nk.setNumberOfThreads(1)
             self.nk = nk
 
+            # addEdges segfaults on int32 input, which compact graphs hand it.
+            nk_src, nk_dst = src.astype(np.uint64), dst.astype(np.uint64)
+
             def networkit_graph() -> Any:
                 g = nk.Graph(n, directed=True)
-                g.addEdges((src, dst))
+                g.addEdges((nk_src, nk_dst))
                 return g
 
             self.nkg, self.build["networkit"] = timed(networkit_graph)

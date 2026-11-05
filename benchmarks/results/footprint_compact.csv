@@ -1,0 +1,38 @@
+group,item,value,unit
+install,spiderpandas,7.3897809982299805,MB
+install,numpy,30.900272369384766,MB
+install,scipy,86.73678684234619,MB
+install,pandas,44.21890830993652,MB
+install,numba,20.5300874710083,MB
+install,llvmlite,171.4290008544922,MB
+import,import spiderpandas (median),0.6267105049919337,s
+import,+ numba engine (median),0.8907510880089831,s
+cold start,"has_within, empty cache",2.3481406570062973,s
+cold start,"distance_to, empty cache",0.003230063011869788,s
+cold start,"prepared, empty cache",0.0010821129835676402,s
+cold start,"has_within, warm cache",0.4906623959832359,s
+cold start,"distance_to, warm cache",0.0017103729769587517,s
+cold start,"prepared, warm cache",0.0008284630021080375,s
+graph,"nodes (4,847,571)",4847571,
+graph,"adjacency entries per direction (68,475,391)",68475391,
+graph,edge list DataFrame it is built from,1044.8516731262207,MB
+graph,build: peak allocations,2994.1551542282104,MB
+graph,build: retained allocations,764.0242919921875,MB
+graph,build: resident memory growth,782.87109375,MB
+graph part,out_csr,345.00812816619873,MB
+graph part,in_csr,345.00812816619873,MB
+graph part,csr_values_only,130.60644340515137,MB
+graph part,ids,0.000125885009765625,MB
+graph part,nodes,0.000125885009765625,MB
+graph part,"dtypes indptr int32, indices int32, values uint8",0,
+query,query_1k first: peak,663.8621110916138,MB
+query,query_1k first: kept,215.6182737350464,MB
+query,query_1k later: peak,0.09316635131835938,MB
+query,query_1k later: kept,0.005431175231933594,MB
+query,query_1k: result Series,0.00858306884765625,MB
+query,query_all first: peak,153.7985897064209,MB
+query,query_all first: kept,1.2295875549316406,MB
+query,query_all later: peak,152.57316207885742,MB
+query,query_all later: kept,0.0041751861572265625,MB
+query,query_all: result Series,4.623129844665527,MB
+igraph,build: resident memory growth,2167.67578125,MB

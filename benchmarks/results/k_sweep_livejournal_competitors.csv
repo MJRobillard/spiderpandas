@@ -1,0 +1,31 @@
+anchors,n_anchors,k,exposed,route,seconds,plan
+uniform 0.1%,4847,2,223,spiderpandas has_within,0.008869612007401884,bidirectional h=1
+uniform 0.1%,4847,2,223,spiderpandas prepared,0.0018889299972215667,
+uniform 0.1%,4847,2,223,scipy depth-limited Dijkstra,1.465002060009283,
+uniform 0.1%,4847,2,223,igraph per-candidate,0.1639435550023336,
+uniform 0.1%,4847,2,223,igraph per-anchor union,2.3744449660007376,
+uniform 0.1%,4847,3,657,spiderpandas has_within,0.009927745995810255,bidirectional h=1
+uniform 0.1%,4847,3,657,spiderpandas prepared,0.0024234260054072365,
+uniform 0.1%,4847,3,657,scipy depth-limited Dijkstra,3.0258524429955287,
+uniform 0.1%,4847,3,657,igraph per-candidate,3.259136574008153,
+uniform 0.1%,4847,3,657,igraph per-anchor union,24.534878035003203,
+clustered 0.1%,4847,2,307,spiderpandas has_within,0.011103990997071378,bidirectional h=1
+clustered 0.1%,4847,2,307,spiderpandas prepared,0.00086100900080055,
+clustered 0.1%,4847,2,307,scipy depth-limited Dijkstra,1.5380674960033502,
+clustered 0.1%,4847,2,307,igraph per-candidate,0.09444370899291243,
+clustered 0.1%,4847,2,307,igraph per-anchor union,1.6856046819884796,
+clustered 0.1%,4847,3,722,spiderpandas has_within,0.012041185007547028,bidirectional h=1
+clustered 0.1%,4847,3,722,spiderpandas prepared,0.0013333499955479056,
+clustered 0.1%,4847,3,722,scipy depth-limited Dijkstra,3.006148542990559,
+clustered 0.1%,4847,3,722,igraph per-candidate,3.1035521249868907,
+clustered 0.1%,4847,3,722,igraph per-anchor union,48.25032681899029,
+10 users,10,2,2,spiderpandas has_within,0.003331858999445103,anchors h=2
+10 users,10,2,2,spiderpandas prepared,0.0003569230029825121,
+10 users,10,2,2,scipy depth-limited Dijkstra,0.729652570997132,
+10 users,10,2,2,igraph per-candidate,0.09971949401369784,
+10 users,10,2,2,igraph per-anchor union,0.006272586993873119,
+10 users,10,3,47,spiderpandas has_within,0.002893400000175461,bidirectional h=2
+10 users,10,3,47,spiderpandas prepared,0.0011905760038644075,
+10 users,10,3,47,scipy depth-limited Dijkstra,0.8174485680065118,
+10 users,10,3,47,igraph per-candidate,3.672885857988149,
+10 users,10,3,47,igraph per-anchor union,0.051912762006395496,

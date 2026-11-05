@@ -52,7 +52,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from case_study_elliptic import LAST_TRAIN_STEP, hop_features, load
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, f1_score, precision_recall_curve
 from torch import nn
@@ -60,6 +59,7 @@ from torch_geometric.nn import GCNConv, SAGEConv
 from torch_geometric.utils import to_undirected
 
 import spiderpandas as spd
+from case_study_elliptic import LAST_TRAIN_STEP, hop_features, load
 
 VALIDATION_SHARE = 0.15
 
@@ -68,7 +68,9 @@ class GCN(nn.Module):
     def __init__(self, n_in: int, hidden: int, layers: int, dropout: float) -> None:
         super().__init__()
         sizes = [n_in] + [hidden] * layers
-        self.convs = nn.ModuleList(GCNConv(a, b, cached=True) for a, b in zip(sizes, sizes[1:]))
+        self.convs = nn.ModuleList(
+            GCNConv(a, b, cached=True) for a, b in zip(sizes, sizes[1:], strict=False)
+        )
         self.out = nn.Linear(hidden, 1)
         self.dropout = dropout
 
@@ -84,7 +86,7 @@ class SAGE(nn.Module):
     def __init__(self, n_in: int, hidden: int, layers: int, dropout: float) -> None:
         super().__init__()
         sizes = [n_in] + [hidden] * layers
-        self.convs = nn.ModuleList(SAGEConv(a, b) for a, b in zip(sizes, sizes[1:]))
+        self.convs = nn.ModuleList(SAGEConv(a, b) for a, b in zip(sizes, sizes[1:], strict=False))
         self.out = nn.Linear(hidden, 1)
         self.dropout = dropout
 
@@ -104,15 +106,15 @@ class DirSAGE(nn.Module):
         sizes = [n_in] + [hidden] * layers
         # A PyG edge (j, i) sends j's message to i: "in" aggregates over payers,
         # and the reversed edges aggregate over payees.
-        self.ins = nn.ModuleList(SAGEConv(a, b) for a, b in zip(sizes, sizes[1:]))
+        self.ins = nn.ModuleList(SAGEConv(a, b) for a, b in zip(sizes, sizes[1:], strict=False))
         self.outs = nn.ModuleList(
-            SAGEConv(a, b, root_weight=False) for a, b in zip(sizes, sizes[1:])
+            SAGEConv(a, b, root_weight=False) for a, b in zip(sizes, sizes[1:], strict=False)
         )
         self.out = nn.Linear(hidden, 1)
         self.dropout = dropout
 
     def forward(self, x: torch.Tensor, edges: dict[str, torch.Tensor]) -> torch.Tensor:
-        for conv_in, conv_out in zip(self.ins, self.outs):
+        for conv_in, conv_out in zip(self.ins, self.outs, strict=True):
             x = (conv_in(x, edges["forward"]) + conv_out(x, edges["reverse"])).relu()
             if self.dropout:
                 x = nn.functional.dropout(x, self.dropout, self.training)
@@ -260,8 +262,10 @@ def main() -> None:
                     if model_name == "gbdt":
                         if label_block is not None:
                             continue
-                        table = features if hop_block is None else pd.concat(
-                            [features, hop_block], axis=1
+                        table = (
+                            features
+                            if hop_block is None
+                            else pd.concat([features, hop_block], axis=1)
                         )
                         result = train_gbdt(table, list(table.columns), label, fit, val, test, seed)
                     else:
