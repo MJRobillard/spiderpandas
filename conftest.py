@@ -2,7 +2,9 @@
 
 import importlib.util
 
-# Doctest collection imports every module; the numba engine needs the optional extra.
-collect_ignore_glob = (
-    [] if importlib.util.find_spec("numba") else ["src/spiderpandas/_engines/numba_engine.py"]
-)
+# Doctest collection imports every module; each compiled engine needs its optional package.
+collect_ignore_glob = [
+    f"src/spiderpandas/_engines/{module}.py"
+    for package, module in (("numba", "numba_engine"), ("spider_rust", "rust_engine"))
+    if importlib.util.find_spec(package) is None
+]

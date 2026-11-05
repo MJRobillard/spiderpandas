@@ -18,3 +18,11 @@ PLAN.md
 
 # Built ABC probe (see benchmarks/bench_abc.py)
 benchmarks/abc/khop_abc
+
+# Datasets (see benchmarks/) and editor state. hatch reads this file, not
+# .git/info/exclude, so these must be here to stay out of the sdist.
+data/
+elliptic_bitcoin_dataset/
+.specstory/
+.cursorindexingignore
+.vscode/
