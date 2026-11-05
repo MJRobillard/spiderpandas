@@ -1,0 +1,345 @@
+dataset,workload,route,query_s,anchors,n_anchors,candidates,n_candidates,k,exposed,plan,isolated,setup_s
+higgs,one-off,igraph,13.78771377800149,,,,,,,,,
+higgs,one-off,networkit,1.4819079389999388,,,,,,,,,
+higgs,one-off,rustworkx,5.688642259003245,,,,,,,,,
+higgs,one-off,scipy,0.5093183770004543,,,,,,,,,
+higgs,one-off,igraph components,1.1258582680020481,,,,,,,,,
+higgs,one-off,spiderpandas components,0.1677981480024755,,,,,,,,,
+higgs,subset,spiderpandas,0.0016572870008531027,uniform 0.1%,456.0,random,1000.0,2.0,507.0,bidirectional h=1,0.0,
+higgs,subset,igraph per-candidate,0.21236274499824503,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",0.2010634719990776,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,igraph super-source,0.05513139300455805,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,17.107615654000256
+higgs,subset,networkit reverse BFS,0.19543937200069195,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0011489289972814731
+higgs,subset,"scipy dijkstra, depth-limited",0.13791221899737138,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,10.22561091400712,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,rustworkx BFS layers,4.547408165002707,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,igraph per-anchor union,0.08361667200369993,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+higgs,subset,spiderpandas,0.0011012109971488826,uniform 0.1%,456.0,random,1000.0,3.0,968.0,bidirectional h=1,0.0,
+higgs,subset,igraph per-candidate,6.429464597997139,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",6.702364361000946,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,igraph super-source,0.4695248689968139,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,17.111427559997537
+higgs,subset,networkit reverse BFS,0.23743319800269092,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0008858190049068071
+higgs,subset,"scipy dijkstra, depth-limited",0.2517360169949825,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,26.195664393002517,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,rustworkx BFS layers,4.932606368995039,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,igraph per-anchor union,3.4979312340001343,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+higgs,subset,spiderpandas,0.0032370920016546734,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,candidates h=0,0.0,
+higgs,subset,igraph per-candidate,0.20684925699606538,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",0.2180992880021222,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,igraph super-source,0.2500691339955665,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,17.094401504997222
+higgs,subset,networkit reverse BFS,0.2644420849974267,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.006960585997148883
+higgs,subset,"scipy dijkstra, depth-limited",0.24882990399783012,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,10.185098904999904,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,rustworkx BFS layers,4.198803494997264,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,igraph per-anchor union,1.4910360840003705,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+higgs,subset,spiderpandas,0.0022996999978204258,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,candidates h=0,0.0,
+higgs,subset,igraph per-candidate,5.87168885400024,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",6.503466921996733,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,igraph super-source,0.6371665149999899,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,17.446335159998853
+higgs,subset,networkit reverse BFS,0.19970202499825973,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.003619666000304278
+higgs,subset,"scipy dijkstra, depth-limited",0.2507641970005352,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,26.689916830000584,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,rustworkx BFS layers,4.617949108003813,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,igraph per-anchor union,46.12269799399655,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+higgs,subset,spiderpandas,0.0016399410014855675,hubs 0.1%,456.0,random,1000.0,2.0,972.0,candidates h=0,0.0,
+higgs,subset,igraph per-candidate,0.2176778600041871,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",0.2265522259986028,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,igraph super-source,0.5123106649989495,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,16.60132029599481
+higgs,subset,networkit reverse BFS,0.2001599549985258,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0011701240073307417
+higgs,subset,"scipy dijkstra, depth-limited",0.2365675699984422,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,6.720407027001784,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,rustworkx BFS layers,5.023500497001805,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,igraph per-anchor union,3.374189820002357,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+higgs,subset,spiderpandas,0.0016041850030887872,hubs 0.1%,456.0,random,1000.0,3.0,996.0,candidates h=0,0.0,
+higgs,subset,igraph per-candidate,6.192246587997943,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+higgs,subset,"igraph per-candidate, component-filtered",6.399785697998595,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+higgs,subset,igraph super-source,0.6269528449993231,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,17.478446221000922
+higgs,subset,networkit reverse BFS,0.2676607649991638,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0010070749995065853
+higgs,subset,"scipy dijkstra, depth-limited",0.28638792599667795,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+higgs,subset,scipy per-candidate dijkstra,24.97749752600066,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+higgs,subset,rustworkx BFS layers,4.954574884999602,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+higgs,subset,igraph per-anchor union,42.131791218002036,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+elliptic,one-off,igraph,0.0908934129984118,,,,,,,,,
+elliptic,one-off,networkit,0.021852795005543157,,,,,,,,,
+elliptic,one-off,rustworkx,0.06966852099867538,,,,,,,,,
+elliptic,one-off,scipy,0.003969495999626815,,,,,,,,,
+elliptic,one-off,networkx,0.8551295600045705,,,,,,,,,
+elliptic,one-off,igraph components,0.03274682099436177,,,,,,,,,
+elliptic,one-off,spiderpandas components,0.007004714003414847,,,,,,,,,
+elliptic,subset,spiderpandas,0.0011252359981881455,illicit,4545.0,random,1000.0,2.0,52.0,candidates h=0,0.0,
+elliptic,subset,igraph per-candidate,0.0027645390000543557,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,"igraph per-candidate, component-filtered",0.0027142820035805926,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,igraph super-source,0.0014499769968097098,illicit,4545.0,random,1000.0,2.0,52.0,,,0.03880268699867884
+elliptic,subset,networkit reverse BFS,0.0015187750032055192,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0012248319908394478
+elliptic,subset,"scipy dijkstra, depth-limited",0.0032000650026020594,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,scipy per-candidate dijkstra,0.37819139000202995,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,rustworkx BFS layers,0.003550685003574472,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,igraph per-anchor union,0.007847150001907721,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,networkx per-candidate,0.007780096995702479,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,networkx BFS layers,0.024008802000025753,illicit,4545.0,random,1000.0,2.0,52.0,,,0.0
+elliptic,subset,spiderpandas,0.0016118429994094186,illicit,4545.0,random,1000.0,4.0,61.0,candidates h=0,0.0,
+elliptic,subset,igraph per-candidate,0.003791910996369552,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,"igraph per-candidate, component-filtered",0.0035356319931452163,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,igraph super-source,0.0018122239998774603,illicit,4545.0,random,1000.0,4.0,61.0,,,0.04084544300712878
+elliptic,subset,networkit reverse BFS,0.0018660939967958257,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0012511210079537705
+elliptic,subset,"scipy dijkstra, depth-limited",0.0032677579947630875,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,scipy per-candidate dijkstra,0.3881347380010993,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,rustworkx BFS layers,0.003022896002221387,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,igraph per-anchor union,0.008057374005147722,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,networkx per-candidate,0.012239021001732908,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,networkx BFS layers,0.028734973995597102,illicit,4545.0,random,1000.0,4.0,61.0,,,0.0
+elliptic,subset,spiderpandas,0.0018548369989730418,illicit,4545.0,random,1000.0,6.0,63.0,bidirectional h=2,0.0,
+elliptic,subset,igraph per-candidate,0.004883433000941295,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,"igraph per-candidate, component-filtered",0.0035803700011456385,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,igraph super-source,0.002061123996099923,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0433980620073271
+elliptic,subset,networkit reverse BFS,0.0018027999976766296,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0011497880041133612
+elliptic,subset,"scipy dijkstra, depth-limited",0.003823744998953771,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,scipy per-candidate dijkstra,0.381330299002002,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,rustworkx BFS layers,0.0028470500037656166,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,igraph per-anchor union,0.0096788020018721,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,networkx per-candidate,0.00877189400489442,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+elliptic,subset,networkx BFS layers,0.021875699996598996,illicit,4545.0,random,1000.0,6.0,63.0,,,0.0
+gem+gleif,one-off,igraph,0.23259974300162867,,,,,,,,,
+gem+gleif,one-off,networkit,0.06915589100390207,,,,,,,,,
+gem+gleif,one-off,igraph components,0.6402306489981129,,,,,,,,,
+gem+gleif,one-off,spiderpandas components,0.06809327300288714,,,,,,,,,
+gem+gleif,subset,spiderpandas,0.006250218000786845,sanctioned,509.0,GEM energy companies,27198.0,2.0,1149.0,anchors h=2,14683.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",0.1377953420014819,sanctioned,509.0,GEM energy companies,27198.0,2.0,1149.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.023689474997809157,sanctioned,509.0,GEM energy companies,27198.0,2.0,1149.0,,,0.00026255100237904117
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.058499169994320255,sanctioned,509.0,GEM energy companies,27198.0,2.0,1149.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.005321802003891207,sanctioned,509.0,GEM energy companies,27198.0,2.0,1149.0,,,0.0
+gem+gleif,subset,spiderpandas,0.006454694994317833,sanctioned,509.0,GEM energy companies,27198.0,3.0,2267.0,anchors h=3,14683.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",0.7998186240001814,sanctioned,509.0,GEM energy companies,27198.0,3.0,2267.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.02299989700259175,sanctioned,509.0,GEM energy companies,27198.0,3.0,2267.0,,,0.0002582710003480315
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.06987297799787484,sanctioned,509.0,GEM energy companies,27198.0,3.0,2267.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.005622486001811922,sanctioned,509.0,GEM energy companies,27198.0,3.0,2267.0,,,0.0
+gem+gleif,subset,spiderpandas,0.007554004994744901,sanctioned,509.0,GEM energy companies,27198.0,4.0,4201.0,anchors h=4,14683.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",3.3724010070000077,sanctioned,509.0,GEM energy companies,27198.0,4.0,4201.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.02645449500414543,sanctioned,509.0,GEM energy companies,27198.0,4.0,4201.0,,,0.000272850003966596
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.06911298600607552,sanctioned,509.0,GEM energy companies,27198.0,4.0,4201.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.016590244995313697,sanctioned,509.0,GEM energy companies,27198.0,4.0,4201.0,,,0.0
+gem+gleif,subset,spiderpandas,0.006126434003817849,state-owned,1310.0,GEM energy companies,27198.0,2.0,5098.0,anchors h=2,13640.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",0.13816965199657716,state-owned,1310.0,GEM energy companies,27198.0,2.0,5098.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.023718163000012282,state-owned,1310.0,GEM energy companies,27198.0,2.0,5098.0,,,0.0004965030020684935
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.05873028700443683,state-owned,1310.0,GEM energy companies,27198.0,2.0,5098.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.006178314004500862,state-owned,1310.0,GEM energy companies,27198.0,2.0,5098.0,,,0.0
+gem+gleif,subset,spiderpandas,0.007389539998257533,state-owned,1310.0,GEM energy companies,27198.0,3.0,7687.0,anchors h=3,13640.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",0.7662079419969814,state-owned,1310.0,GEM energy companies,27198.0,3.0,7687.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.025676016994111706,state-owned,1310.0,GEM energy companies,27198.0,3.0,7687.0,,,0.0008375100078410469
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.06844122899929062,state-owned,1310.0,GEM energy companies,27198.0,3.0,7687.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.012560180999571458,state-owned,1310.0,GEM energy companies,27198.0,3.0,7687.0,,,0.0
+gem+gleif,subset,spiderpandas,0.007828196001355536,state-owned,1310.0,GEM energy companies,27198.0,4.0,10376.0,bidirectional h=3,13640.0,
+gem+gleif,subset,"igraph per-candidate, component-filtered",3.36173884299933,state-owned,1310.0,GEM energy companies,27198.0,4.0,10376.0,,,0.0
+gem+gleif,subset,networkit super-source BFS,0.02189551199990092,state-owned,1310.0,GEM energy companies,27198.0,4.0,10376.0,,,0.00048034199426183477
+gem+gleif,subset,"scipy dijkstra, depth-limited",0.07038238699897192,state-owned,1310.0,GEM energy companies,27198.0,4.0,10376.0,,,0.0
+gem+gleif,subset,igraph per-anchor union,0.032999425995512865,state-owned,1310.0,GEM energy companies,27198.0,4.0,10376.0,,,0.0
+case_ACTIVSg10k,one-off,igraph,0.003011189000972081,,,,,,,,,
+case_ACTIVSg10k,one-off,networkit,0.0014193409951985814,,,,,,,,,
+case_ACTIVSg10k,one-off,igraph components,0.0017129199986811727,,,,,,,,,
+case_ACTIVSg10k,one-off,spiderpandas components,0.00039105200266931206,,,,,,,,,
+case_ACTIVSg10k,subset,spiderpandas,0.00015295499906642362,uniform 0.1%,10.0,random,1000.0,2.0,7.0,anchors h=2,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.0023314319987548515,uniform 0.1%,10.0,random,1000.0,2.0,7.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0005531870046979748,uniform 0.1%,10.0,random,1000.0,2.0,7.0,,,2.2726999304722995e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0005580540018854663,uniform 0.1%,10.0,random,1000.0,2.0,7.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,2.2758998966310173e-05,uniform 0.1%,10.0,random,1000.0,2.0,7.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.0023176610047812574,uniform 0.1%,10.0,random,1000.0,2.0,7.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0001628539976081811,uniform 0.1%,10.0,random,1000.0,4.0,29.0,anchors h=4,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.005132580998179037,uniform 0.1%,10.0,random,1000.0,4.0,29.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0005290960034471937,uniform 0.1%,10.0,random,1000.0,4.0,29.0,,,2.1603998902719468e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0006140640034573153,uniform 0.1%,10.0,random,1000.0,4.0,29.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,4.277100379113108e-05,uniform 0.1%,10.0,random,1000.0,4.0,29.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.005030674998124596,uniform 0.1%,10.0,random,1000.0,4.0,29.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0002667180015123449,uniform 0.1%,10.0,random,1000.0,8.0,228.0,anchors h=8,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.03175515899783932,uniform 0.1%,10.0,random,1000.0,8.0,228.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0005386499979067594,uniform 0.1%,10.0,random,1000.0,8.0,228.0,,,1.275399699807167e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0009240590006811544,uniform 0.1%,10.0,random,1000.0,8.0,228.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00029401899519143626,uniform 0.1%,10.0,random,1000.0,8.0,228.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.03231795699684881,uniform 0.1%,10.0,random,1000.0,8.0,228.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0003007039995281957,uniform 0.1%,10.0,all,10000.0,2.0,75.0,anchors h=2,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.025201198004651815,uniform 0.1%,10.0,all,10000.0,2.0,75.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0005263380007818341,uniform 0.1%,10.0,all,10000.0,2.0,75.0,,,3.434699465287849e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0005351869986043312,uniform 0.1%,10.0,all,10000.0,2.0,75.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,2.829800359904766e-05,uniform 0.1%,10.0,all,10000.0,2.0,75.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.00020708800002466887,uniform 0.1%,10.0,all,10000.0,4.0,350.0,anchors h=4,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.05487911499949405,uniform 0.1%,10.0,all,10000.0,4.0,350.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.000516213993250858,uniform 0.1%,10.0,all,10000.0,4.0,350.0,,,1.2617994798347354e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0006058830040274188,uniform 0.1%,10.0,all,10000.0,4.0,350.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,4.853700374951586e-05,uniform 0.1%,10.0,all,10000.0,4.0,350.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.00027867099561262876,uniform 0.1%,10.0,all,10000.0,8.0,2482.0,anchors h=8,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.4085014280062751,uniform 0.1%,10.0,all,10000.0,8.0,2482.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0006569319957634434,uniform 0.1%,10.0,all,10000.0,8.0,2482.0,,,2.823100658133626e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0010138840007130057,uniform 0.1%,10.0,all,10000.0,8.0,2482.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00033166199864353985,uniform 0.1%,10.0,all,10000.0,8.0,2482.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0001732520031509921,uniform 1.0%,100.0,random,1000.0,2.0,79.0,anchors h=2,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.002541101996030193,uniform 1.0%,100.0,random,1000.0,2.0,79.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0006716319985571317,uniform 1.0%,100.0,random,1000.0,2.0,79.0,,,3.197600017301738e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0008167519990820438,uniform 1.0%,100.0,random,1000.0,2.0,79.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00022523399820784107,uniform 1.0%,100.0,random,1000.0,2.0,79.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.0023703389961156063,uniform 1.0%,100.0,random,1000.0,2.0,79.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0002759120034170337,uniform 1.0%,100.0,random,1000.0,4.0,300.0,anchors h=4,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.005218790000071749,uniform 1.0%,100.0,random,1000.0,4.0,300.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0006783040007576346,uniform 1.0%,100.0,random,1000.0,4.0,300.0,,,3.462799941189587e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0012485619954532012,uniform 1.0%,100.0,random,1000.0,4.0,300.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00048031899495981634,uniform 1.0%,100.0,random,1000.0,4.0,300.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.005081586001324467,uniform 1.0%,100.0,random,1000.0,4.0,300.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0005379089998314157,uniform 1.0%,100.0,random,1000.0,8.0,849.0,bidirectional h=4,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.03331566599808866,uniform 1.0%,100.0,random,1000.0,8.0,849.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.000541403001989238,uniform 1.0%,100.0,random,1000.0,8.0,849.0,,,2.4188004317693412e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0020249730005161837,uniform 1.0%,100.0,random,1000.0,8.0,849.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00354050200257916,uniform 1.0%,100.0,random,1000.0,8.0,849.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-candidate,0.03100540900049964,uniform 1.0%,100.0,random,1000.0,8.0,849.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.00020174600649625063,uniform 1.0%,100.0,all,10000.0,2.0,799.0,anchors h=2,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.02422181500151055,uniform 1.0%,100.0,all,10000.0,2.0,799.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0005061999981990084,uniform 1.0%,100.0,all,10000.0,2.0,799.0,,,4.081399674760178e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0006314130005193874,uniform 1.0%,100.0,all,10000.0,2.0,799.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.00016281900025205687,uniform 1.0%,100.0,all,10000.0,2.0,799.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.00027545500051928684,uniform 1.0%,100.0,all,10000.0,4.0,2959.0,anchors h=4,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.05738667900004657,uniform 1.0%,100.0,all,10000.0,4.0,2959.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0004957970013492741,uniform 1.0%,100.0,all,10000.0,4.0,2959.0,,,2.1666994143743068e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0011142430012114346,uniform 1.0%,100.0,all,10000.0,4.0,2959.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.0004133969996473752,uniform 1.0%,100.0,all,10000.0,4.0,2959.0,,,0.0
+case_ACTIVSg10k,subset,spiderpandas,0.0004926800029352307,uniform 1.0%,100.0,all,10000.0,8.0,8642.0,anchors h=8,0.0,
+case_ACTIVSg10k,subset,"igraph per-candidate, component-filtered",0.3461348609998822,uniform 1.0%,100.0,all,10000.0,8.0,8642.0,,,0.0
+case_ACTIVSg10k,subset,networkit super-source BFS,0.0006835390013293363,uniform 1.0%,100.0,all,10000.0,8.0,8642.0,,,4.464200173970312e-05
+case_ACTIVSg10k,subset,"scipy dijkstra, depth-limited",0.0018661640060599893,uniform 1.0%,100.0,all,10000.0,8.0,8642.0,,,0.0
+case_ACTIVSg10k,subset,igraph per-anchor union,0.002833037004165817,uniform 1.0%,100.0,all,10000.0,8.0,8642.0,,,0.0
+case_ACTIVSg25k,one-off,igraph,0.008801002994005103,,,,,,,,,
+case_ACTIVSg25k,one-off,networkit,0.002887754002586007,,,,,,,,,
+case_ACTIVSg25k,one-off,igraph components,0.0037463530024979264,,,,,,,,,
+case_ACTIVSg25k,one-off,spiderpandas components,0.0009766769944690168,,,,,,,,,
+case_ACTIVSg25k,subset,spiderpandas,0.0001634399959584698,uniform 0.1%,25.0,random,1000.0,2.0,6.0,anchors h=2,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.0031784110033186153,uniform 0.1%,25.0,random,1000.0,2.0,6.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0013423889977275394,uniform 0.1%,25.0,random,1000.0,2.0,6.0,,,3.8974998460616916e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.00123044600331923,uniform 0.1%,25.0,random,1000.0,2.0,6.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,6.611899880226701e-05,uniform 0.1%,25.0,random,1000.0,2.0,6.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.0031638020009268075,uniform 0.1%,25.0,random,1000.0,2.0,6.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.00022519900085171685,uniform 0.1%,25.0,random,1000.0,4.0,31.0,anchors h=4,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.005785191999166273,uniform 0.1%,25.0,random,1000.0,4.0,31.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0013358810028876178,uniform 0.1%,25.0,random,1000.0,4.0,31.0,,,3.432200173847377e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0011183669994352385,uniform 0.1%,25.0,random,1000.0,4.0,31.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,9.010899520944804e-05,uniform 0.1%,25.0,random,1000.0,4.0,31.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.004265918003511615,uniform 0.1%,25.0,random,1000.0,4.0,31.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.0003329339961055666,uniform 0.1%,25.0,random,1000.0,8.0,171.0,anchors h=8,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.025481506003416143,uniform 0.1%,25.0,random,1000.0,8.0,171.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.001250014000106603,uniform 0.1%,25.0,random,1000.0,8.0,171.0,,,5.029900057706982e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0018295350018888712,uniform 0.1%,25.0,random,1000.0,8.0,171.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0008518490067217499,uniform 0.1%,25.0,random,1000.0,8.0,171.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.024865466002665926,uniform 0.1%,25.0,random,1000.0,8.0,171.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.000309468996420037,uniform 0.1%,25.0,all,25000.0,2.0,209.0,anchors h=2,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.06761746800475521,uniform 0.1%,25.0,all,25000.0,2.0,209.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0014342560025397688,uniform 0.1%,25.0,all,25000.0,2.0,209.0,,,2.8527996619232e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.001094475002901163,uniform 0.1%,25.0,all,25000.0,2.0,209.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,6.990399560891092e-05,uniform 0.1%,25.0,all,25000.0,2.0,209.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.00027571899408940226,uniform 0.1%,25.0,all,25000.0,4.0,794.0,anchors h=4,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.14441876699856948,uniform 0.1%,25.0,all,25000.0,4.0,794.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0019189849990652874,uniform 0.1%,25.0,all,25000.0,4.0,794.0,,,6.811500497860834e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0016503760052728467,uniform 0.1%,25.0,all,25000.0,4.0,794.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.00017094000213546678,uniform 0.1%,25.0,all,25000.0,4.0,794.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.0006028610005159862,uniform 0.1%,25.0,all,25000.0,8.0,4510.0,anchors h=8,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.81061978800426,uniform 0.1%,25.0,all,25000.0,8.0,4510.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0013011299961362965,uniform 0.1%,25.0,all,25000.0,8.0,4510.0,,,2.785700053209439e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.002391641006397549,uniform 0.1%,25.0,all,25000.0,8.0,4510.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0005837560020154342,uniform 0.1%,25.0,all,25000.0,8.0,4510.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.00022361899755196646,uniform 1.0%,250.0,random,1000.0,2.0,70.0,anchors h=2,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.0025272960047004744,uniform 1.0%,250.0,random,1000.0,2.0,70.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.001590924002812244,uniform 1.0%,250.0,random,1000.0,2.0,70.0,,,4.8832000175025314e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0016366140043828636,uniform 1.0%,250.0,random,1000.0,2.0,70.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.00044295500265434384,uniform 1.0%,250.0,random,1000.0,2.0,70.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.002379499994276557,uniform 1.0%,250.0,random,1000.0,2.0,70.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.0005372689993237145,uniform 1.0%,250.0,random,1000.0,4.0,270.0,bidirectional h=3,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.004708169995865319,uniform 1.0%,250.0,random,1000.0,4.0,270.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0016549459978705272,uniform 1.0%,250.0,random,1000.0,4.0,270.0,,,8.691500261193141e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.002209619000495877,uniform 1.0%,250.0,random,1000.0,4.0,270.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0011272669944446534,uniform 1.0%,250.0,random,1000.0,4.0,270.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.005138681000971701,uniform 1.0%,250.0,random,1000.0,4.0,270.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.000849371004733257,uniform 1.0%,250.0,random,1000.0,8.0,781.0,bidirectional h=3,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.027942098000494298,uniform 1.0%,250.0,random,1000.0,8.0,781.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.001347885001450777,uniform 1.0%,250.0,random,1000.0,8.0,781.0,,,4.212199564790353e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.004086403998371679,uniform 1.0%,250.0,random,1000.0,8.0,781.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.006525270000565797,uniform 1.0%,250.0,random,1000.0,8.0,781.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-candidate,0.02643216100113932,uniform 1.0%,250.0,random,1000.0,8.0,781.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.00044287000491749495,uniform 1.0%,250.0,all,25000.0,2.0,2001.0,anchors h=2,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.0649093059982988,uniform 1.0%,250.0,all,25000.0,2.0,2001.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0017020480008795857,uniform 1.0%,250.0,all,25000.0,2.0,2001.0,,,5.552800575969741e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0014005910052219406,uniform 1.0%,250.0,all,25000.0,2.0,2001.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0005552650036406703,uniform 1.0%,250.0,all,25000.0,2.0,2001.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.0005609529980574735,uniform 1.0%,250.0,all,25000.0,4.0,6911.0,anchors h=4,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.1422933719950379,uniform 1.0%,250.0,all,25000.0,4.0,6911.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0014347969990922138,uniform 1.0%,250.0,all,25000.0,4.0,6911.0,,,8.377299673156813e-05
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.0025095809978665784,uniform 1.0%,250.0,all,25000.0,4.0,6911.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0011008599976776168,uniform 1.0%,250.0,all,25000.0,4.0,6911.0,,,0.0
+case_ACTIVSg25k,subset,spiderpandas,0.0010381389947724529,uniform 1.0%,250.0,all,25000.0,8.0,19693.0,anchors h=8,0.0,
+case_ACTIVSg25k,subset,"igraph per-candidate, component-filtered",0.8072663099956117,uniform 1.0%,250.0,all,25000.0,8.0,19693.0,,,0.0
+case_ACTIVSg25k,subset,networkit super-source BFS,0.0022672859995509498,uniform 1.0%,250.0,all,25000.0,8.0,19693.0,,,0.00010123399988515303
+case_ACTIVSg25k,subset,"scipy dijkstra, depth-limited",0.004443357000127435,uniform 1.0%,250.0,all,25000.0,8.0,19693.0,,,0.0
+case_ACTIVSg25k,subset,igraph per-anchor union,0.0069502490005106665,uniform 1.0%,250.0,all,25000.0,8.0,19693.0,,,0.0
+case_ACTIVSg70k,one-off,igraph,0.0243754170005559,,,,,,,,,
+case_ACTIVSg70k,one-off,networkit,0.011314478993881494,,,,,,,,,
+case_ACTIVSg70k,one-off,igraph components,0.012036537002131809,,,,,,,,,
+case_ACTIVSg70k,one-off,spiderpandas components,0.0022332169974106364,,,,,,,,,
+case_ACTIVSg70k,subset,spiderpandas,0.0002501070048310794,uniform 0.1%,70.0,random,1000.0,2.0,10.0,anchors h=2,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.0036767439960385673,uniform 0.1%,70.0,random,1000.0,2.0,10.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.004578161002427805,uniform 0.1%,70.0,random,1000.0,2.0,10.0,,,6.229199061635882e-05
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.003937704997952096,uniform 0.1%,70.0,random,1000.0,2.0,10.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.00017371500143781304,uniform 0.1%,70.0,random,1000.0,2.0,10.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.002756325004156679,uniform 0.1%,70.0,random,1000.0,2.0,10.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0002738469993346371,uniform 0.1%,70.0,random,1000.0,4.0,28.0,anchors h=4,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.0042631260002963245,uniform 0.1%,70.0,random,1000.0,4.0,28.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.005086302997369785,uniform 0.1%,70.0,random,1000.0,4.0,28.0,,,7.62350027798675e-05
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.004091835995495785,uniform 0.1%,70.0,random,1000.0,4.0,28.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0004786060017067939,uniform 0.1%,70.0,random,1000.0,4.0,28.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.004335914003604557,uniform 0.1%,70.0,random,1000.0,4.0,28.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.000691299996105954,uniform 0.1%,70.0,random,1000.0,8.0,169.0,bidirectional h=7,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.02180731599946739,uniform 0.1%,70.0,random,1000.0,8.0,169.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.004625067995220888,uniform 0.1%,70.0,random,1000.0,8.0,169.0,,,8.146400068653747e-05
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.005074125998362433,uniform 0.1%,70.0,random,1000.0,8.0,169.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0017467569996370003,uniform 0.1%,70.0,random,1000.0,8.0,169.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.02348829100083094,uniform 0.1%,70.0,random,1000.0,8.0,169.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0006530239988933317,uniform 0.1%,70.0,all,70000.0,2.0,520.0,anchors h=2,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.1880125780007802,uniform 0.1%,70.0,all,70000.0,2.0,520.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.005062427000666503,uniform 0.1%,70.0,all,70000.0,2.0,520.0,,,8.757099567446858e-05
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.003342621996125672,uniform 0.1%,70.0,all,70000.0,2.0,520.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.00020232999668223783,uniform 0.1%,70.0,all,70000.0,2.0,520.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0009194789963657968,uniform 0.1%,70.0,all,70000.0,4.0,1923.0,anchors h=4,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.3800139150043833,uniform 0.1%,70.0,all,70000.0,4.0,1923.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.0070985439961077645,uniform 0.1%,70.0,all,70000.0,4.0,1923.0,,,0.00010082499647978693
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.004590714001096785,uniform 0.1%,70.0,all,70000.0,4.0,1923.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0004210839979350567,uniform 0.1%,70.0,all,70000.0,4.0,1923.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.001675692001299467,uniform 0.1%,70.0,all,70000.0,8.0,11173.0,anchors h=8,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",1.8738993059960194,uniform 0.1%,70.0,all,70000.0,8.0,11173.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.007009667002421338,uniform 0.1%,70.0,all,70000.0,8.0,11173.0,,,0.00010868100071093068
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.00550067000585841,uniform 0.1%,70.0,all,70000.0,8.0,11173.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0015458779962500557,uniform 0.1%,70.0,all,70000.0,8.0,11173.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.00041731300007086247,uniform 1.0%,700.0,random,1000.0,2.0,75.0,bidirectional h=1,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.002660168000147678,uniform 1.0%,700.0,random,1000.0,2.0,75.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.00635033099388238,uniform 1.0%,700.0,random,1000.0,2.0,75.0,,,0.0003124249997199513
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.003794211006606929,uniform 1.0%,700.0,random,1000.0,2.0,75.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0012529439991340041,uniform 1.0%,700.0,random,1000.0,2.0,75.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.0024429990007774904,uniform 1.0%,700.0,random,1000.0,2.0,75.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0006741210017935373,uniform 1.0%,700.0,random,1000.0,4.0,235.0,bidirectional h=2,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.004414445997099392,uniform 1.0%,700.0,random,1000.0,4.0,235.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.004727483996248338,uniform 1.0%,700.0,random,1000.0,4.0,235.0,,,0.00015591000556014478
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.0056331739979214035,uniform 1.0%,700.0,random,1000.0,4.0,235.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.002639461003127508,uniform 1.0%,700.0,random,1000.0,4.0,235.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.004524244999629445,uniform 1.0%,700.0,random,1000.0,4.0,235.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.001276614006201271,uniform 1.0%,700.0,random,1000.0,8.0,736.0,bidirectional h=2,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.021627304005960468,uniform 1.0%,700.0,random,1000.0,8.0,736.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.0045147010023356415,uniform 1.0%,700.0,random,1000.0,8.0,736.0,,,0.00017010299052344635
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.011336469004163519,uniform 1.0%,700.0,random,1000.0,8.0,736.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0144404529928579,uniform 1.0%,700.0,random,1000.0,8.0,736.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-candidate,0.021408413995231967,uniform 1.0%,700.0,random,1000.0,8.0,736.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0007834219941287301,uniform 1.0%,700.0,all,70000.0,2.0,5411.0,anchors h=2,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.18973290900612483,uniform 1.0%,700.0,all,70000.0,2.0,5411.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.004944293999869842,uniform 1.0%,700.0,all,70000.0,2.0,5411.0,,,0.0001741680025588721
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.003924944998288993,uniform 1.0%,700.0,all,70000.0,2.0,5411.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.0016294119996018708,uniform 1.0%,700.0,all,70000.0,2.0,5411.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.0014060319954296574,uniform 1.0%,700.0,all,70000.0,4.0,16971.0,anchors h=4,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",0.3885379639978055,uniform 1.0%,700.0,all,70000.0,4.0,16971.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.004996841998945456,uniform 1.0%,700.0,all,70000.0,4.0,16971.0,,,0.00014786400424782187
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.006274727005802561,uniform 1.0%,700.0,all,70000.0,4.0,16971.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.003347568999743089,uniform 1.0%,700.0,all,70000.0,4.0,16971.0,,,0.0
+case_ACTIVSg70k,subset,spiderpandas,0.003334688000904862,uniform 1.0%,700.0,all,70000.0,8.0,51994.0,anchors h=8,0.0,
+case_ACTIVSg70k,subset,"igraph per-candidate, component-filtered",1.817537610004365,uniform 1.0%,700.0,all,70000.0,8.0,51994.0,,,0.0
+case_ACTIVSg70k,subset,networkit super-source BFS,0.006400407000910491,uniform 1.0%,700.0,all,70000.0,8.0,51994.0,,,0.00024248399859061465
+case_ACTIVSg70k,subset,"scipy dijkstra, depth-limited",0.012536145994090475,uniform 1.0%,700.0,all,70000.0,8.0,51994.0,,,0.0
+case_ACTIVSg70k,subset,igraph per-anchor union,0.015916222000669222,uniform 1.0%,700.0,all,70000.0,8.0,51994.0,,,0.0

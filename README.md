@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/MJRobillard/spiderpandas/actions/workflows/ci.yml/badge.svg)](https://github.com/MJRobillard/spiderpandas/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Status](https://img.shields.io/badge/status-pre--alpha-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/MJRobillard/spiderpandas/blob/main/LICENSE)
+![Status](https://img.shields.io/badge/status-alpha-orange)
 
 **Selectivity-aware hop queries and graph features for data science.**
 
@@ -35,16 +35,15 @@ in-degree of the anchors, and $p$ is their prevalence. All three are computed at
 load time, so the planner knows the expected saving before it runs anything.
 For anchors covering 0.5% of a 10M-edge graph, the estimate is about 200×.
 
-[`docs/theory.md`](docs/theory.md) gives the derivation, the effect of
+[`docs/theory.md`](https://github.com/MJRobillard/spiderpandas/blob/main/docs/theory.md) gives the derivation, the effect of
 heavy-tailed degrees, bidirectional search, and how the same plan maps onto
 index lookups in graph databases such as Amazon Neptune.
 
 ## Installation
 
-spiderpandas is not yet published. Install from source:
-
 ```bash
-pip install git+https://github.com/MJRobillard/spiderpandas
+pip install spiderpandas           # numpy engine
+pip install "spiderpandas[fast]"   # adds the compiled numba engine
 ```
 
 ## Quickstart
@@ -117,16 +116,19 @@ pip install "spiderpandas[fast]"
 
 With it installed, searches run on compiled numba kernels automatically.
 Choose an engine explicitly with `spd.set_option("compute.engine", "numpy")`,
-a temporary `spd.option_context(...)`, or `engine=` on any query.
+a temporary `spd.option_context(...)`, or `engine=` on any query. An
+experimental `rust` engine is opt-in; its `spider_rust` package is not published
+yet.
 
 On a 10M-edge graph, with both strategies compiled and single-threaded,
 answering "is an anchor within 2 hops?" for every node by searching from the
 anchors is about 50x faster than one search per node when 1% of nodes are
-anchors, and about 250x faster at 0.1%. Per-node search wins once the anchors
-touch more than about 1 / (mean degree) of the edges. Choosing among these
-strategies and bidirectional mixes per query, the planner is on average
+anchors, and about 250x faster at 0.1%. Common anchors no longer reverse that
+for whole-graph queries: on LiveJournal, reach within 3 hops of every node from
+the anchors stayed ahead of per-node search up to 50% of the edges. Choosing
+among these strategies and bidirectional mixes per query, the planner is on average
 7-9x faster than always searching from the anchors across 36 benchmark
-configurations. See [`docs/theory.md`](docs/theory.md),
+configurations. See [`docs/theory.md`](https://github.com/MJRobillard/spiderpandas/blob/main/docs/theory.md),
 `benchmarks/bench_direction.py` and `benchmarks/bench_planner.py`.
 
 Against other Python graph libraries, on the same queries with every answer
@@ -134,12 +136,47 @@ checked for agreement, spiderpandas is 1.1-4.8x faster than the fastest of
 igraph, networkit and rustworkx on whole-graph queries over a 10M-edge graph,
 and about 15x faster when asking about a subset of nodes. On a 1M-edge graph,
 NetworkX is 3-13x slower on counts, 21-65x on reach and 106-340x on subsets. Methodology, every table, and the cases where spiderpandas loses are in
-[`docs/benchmarks.md`](docs/benchmarks.md).
+[`docs/benchmarks.md`](https://github.com/MJRobillard/spiderpandas/blob/main/docs/benchmarks.md).
 
 On the Elliptic Bitcoin dataset, adding 28 hop features built from known
 labels raises an illicit-transaction model's PR-AUC from 0.788 to 0.844 when
 half the labels are known, and the features take under a second to compute;
-see [`docs/case_study_elliptic.md`](docs/case_study_elliptic.md).
+see [`docs/case_study_elliptic.md`](https://github.com/MJRobillard/spiderpandas/blob/main/docs/case_study_elliptic.md).
+
+Where subset queries on large, changing graphs fit, from fraud and sanctions
+screening to features for machine-learning models, and what is measured and
+missing for each, is in [`docs/use-cases/`](https://github.com/MJRobillard/spiderpandas/blob/main/docs/use-cases/README.md).
+
+### Benchmark quickstart
+
+To compare spiderpandas against igraph and scipy on SNAP's LiveJournal graph
+(4.8M users, 69M edges), clone the repository and run:
+
+```bash
+uv sync --extra fast --group bench
+
+mkdir -p data/livejournal
+curl -L -o data/livejournal/soc-LiveJournal1.txt.gz \
+    https://snap.stanford.edu/data/soc-LiveJournal1.txt.gz
+
+# Subset queries: which of 1,000 candidates are within 2 or 3 hops of an anchor?
+uv run python benchmarks/bench_real_graphs.py \
+    --livejournal data/livejournal/soc-LiveJournal1.txt.gz \
+    --csv benchmarks/results/real_graphs_livejournal.csv
+
+# Whole-graph queries: reach, distance and counts for every node.
+uv run python benchmarks/bench_libraries.py --no-synthetic \
+    --edge-list data/livejournal/soc-LiveJournal1.txt.gz
+```
+
+Every competitor's answers are checked against spiderpandas'. Both scripts
+compare against igraph and scipy by default. Pick others with `--libraries`
+(for example `--libraries igraph networkit`), or use `--libraries all` to add
+networkit, rustworkx and NetworkX. NetworkX is skipped on graphs over 6M edges;
+raise `--networkx-max-edges` to include it.
+`bench_real_graphs.py` also takes `--higgs`, `--elliptic`, `--activsg` and
+other real datasets (see its docstring for where to download each), and
+`bench_libraries.py` with no arguments runs a 10M-edge synthetic graph.
 
 ## Roadmap
 
@@ -147,19 +184,20 @@ see [`docs/case_study_elliptic.md`](docs/case_study_elliptic.md).
 - [x] Multi-source search: `distance_to`, `has_within`, whole-graph `features`
 - [x] Candidate queries with a cost-based bidirectional planner and `explain()`
 - [x] Distinct and walk counts: `count_within`, `count_walks`, feature counts
-- [ ] Benchmarks against NetworkX, networkit and rustworkx; first PyPI release
+- [x] Benchmarks against igraph, networkit, rustworkx, NetworkX and GraphBLAS
+- [ ] First PyPI release
 - [ ] v0.2: Amazon Neptune / Gremlin backend, GraphBLAS backend
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+Contributions are welcome. See [CONTRIBUTING.md](https://github.com/MJRobillard/spiderpandas/blob/main/CONTRIBUTING.md) for the
 development setup and the testing contract every query strategy must meet.
 
 ## Citation
 
 If you use spiderpandas in research, please cite it using the metadata in
-[CITATION.cff](CITATION.cff).
+[CITATION.cff](https://github.com/MJRobillard/spiderpandas/blob/main/CITATION.cff).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/MJRobillard/spiderpandas/blob/main/LICENSE)

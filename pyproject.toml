@@ -11,9 +11,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Matthew Robillard" }]
-keywords = ["graph", "pandas", "bfs", "feature-engineering", "query-planning", "neptune"]
+keywords = ["graph", "pandas", "bfs", "feature-engineering", "query-planning"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
@@ -56,9 +56,24 @@ bench = [
     "igraph>=0.11",
     "networkit>=11",
     "networkx>=3.2",
+    "python-graphblas>=2024.2",
     "rustworkx>=0.15",
     "scikit-learn>=1.4",
 ]
+gnn = [
+    "scikit-learn>=1.4",
+    "torch>=2.4",
+    "torch-geometric>=2.6",
+]
+
+# CPU builds of torch: the GNN case study does not need CUDA wheels.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.hatch.version]
 path = "src/spiderpandas/__init__.py"
@@ -66,8 +81,21 @@ path = "src/spiderpandas/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/spiderpandas"]
 
+# An explicit list, so a stray directory in the checkout cannot be swept in.
 [tool.hatch.build.targets.sdist]
-exclude = ["PLAN.md", ".github"]
+include = [
+    "src",
+    "tests",
+    "docs",
+    "conftest.py",
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "CITATION.cff",
+    "LICENSE",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["src", "tests"]
@@ -80,7 +108,9 @@ filterwarnings = ["error::Warning:spiderpandas.*"]
 source = ["spiderpandas"]
 branch = true
 # Compiled kernels are not traced; the oracle tests run them under both engines.
-omit = ["*/_engines/numba_engine.py"]
+# The rust engine needs spider-rust, which CI cannot install until it is on PyPI;
+# remove it from this list when a CI job installs it.
+omit = ["*/_engines/numba_engine.py", "*/_engines/rust_engine.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -91,7 +121,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["numba", "numba.*"]
+module = ["numba", "numba.*", "spider_rust", "spider_rust.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -115,6 +145,18 @@ convention = "numpy"
 # Each timed lambda is called immediately by best_of/timed, inside the loop
 # iteration that defines it, so late binding of loop variables cannot occur.
 "benchmarks/bench_libraries.py" = ["D", "B023"]
-
+"benchmarks/bench_subset_betweenness.py" = ["D", "B023"]
+"benchmarks/bench_real_graphs.py" = ["D", "B023"]
+"benchmarks/bench_memory_graph.py" = ["D", "B023"]
+"benchmarks/bench_scene_analytics.py" = ["D", "B023"]
 [tool.ruff.lint.isort]
-known-first-party = ["spiderpandas", "oracle", "strategies", "bench_load", "bench_direction"]
+known-first-party = [
+    "spiderpandas",
+    "oracle",
+    "strategies",
+    "bench_load",
+    "bench_direction",
+    "bench_libraries",
+    "bench_planner",
+    "case_study_elliptic",
+]

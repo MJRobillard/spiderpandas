@@ -1,0 +1,21 @@
+# Environment for benchmarks/bench_gnn_hops.py. DGL and GraphBolt have no
+# wheels for Python 3.13 or recent torch, so this runs in its own venv:
+#
+#   uv venv --python 3.12 ~/.venvs/spd-gnnbench
+#   uv pip install --python ~/.venvs/spd-gnnbench -r benchmarks/gnn_hops/requirements.txt -e .
+--extra-index-url https://download.pytorch.org/whl/cpu
+--find-links https://data.dgl.ai/wheels/torch-2.4/repo.html
+--find-links https://data.pyg.org/whl/torch-2.4.0+cpu.html
+torch==2.4.0+cpu
+dgl==2.4.0
+torch-geometric==2.6.1
+pyg-lib==0.4.0+pt24cpu
+numpy==1.26.4
+scipy==1.13.1
+pandas==2.2.3
+numba==0.60.0
+psutil
+pyyaml
+pydantic
+matplotlib
+networkx

@@ -35,6 +35,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.sparse.csgraph import breadth_first_order
 
 import spiderpandas as spd
 from bench_load import power_law_edges
@@ -48,15 +49,39 @@ def timed(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> tuple[Any, float
 
 
 def choose_anchors(g: spd.Graph, scheme: str, size: int, rng: np.random.Generator) -> np.ndarray:
+    """`size` anchors placed by `scheme`.
+
+    ``"uniform"`` picks nodes at random, ``"hubs"`` with probability proportional
+    to degree, and ``"clustered"`` takes the `size` nodes nearest a random node,
+    ignoring direction: the worst case for "the rare class is spread out".
+    """
     n = g.n_nodes
     if scheme == "uniform":
         picked = rng.choice(n, size, replace=False)
-    else:  # "hubs": probability proportional to degree
+    elif scheme == "hubs":
         weight = (g.degree("in").to_numpy() + g.degree("out").to_numpy() + 1).astype(float)
         picked = rng.choice(n, size, replace=False, p=weight / weight.sum())
+    elif scheme == "clustered":
+        picked = _ball(g, size, rng)
+    else:
+        raise ValueError(f"unknown anchor scheme {scheme!r}")
     mask = np.zeros(n, dtype=bool)
     mask[picked] = True
     return mask
+
+
+def _ball(g: spd.Graph, size: int, rng: np.random.Generator) -> np.ndarray:
+    """The `size` nodes first reached by an undirected search from a random node."""
+    for _ in range(100):
+        order = breadth_first_order(
+            g._undirected_csr,
+            int(rng.integers(g.n_nodes)),
+            directed=False,
+            return_predecessors=False,
+        )
+        if len(order) >= size:
+            return order[:size]
+    raise RuntimeError("no component large enough for a clustered anchor set")
 
 
 class References:

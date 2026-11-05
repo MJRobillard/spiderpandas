@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 import numpy.typing as npt
+import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 
 from spiderpandas._engines.base import (
     UNREACHED,
@@ -19,6 +21,8 @@ from spiderpandas._engines.base import (
     Engine,
     IndexArray,
     SearchResult,
+    Workspace,
+    source_positions,
 )
 
 # A frontier is deduplicated by sorting while it holds fewer than n / RATIO
@@ -41,8 +45,12 @@ def neighbors(indptr: IndexArray, indices: IndexArray, frontier: IndexArray) -> 
 def multi_source_bfs(
     indptr: IndexArray,
     indices: IndexArray,
-    sources: BoolArray,
+    sources: IndexArray | BoolArray,
     max_hops: int | None = None,
+    workspace: Workspace | None = None,
+    max_entries: int | None = None,
+    transpose: tuple[IndexArray, IndexArray] | None = None,
+    threads: int = 1,
 ) -> SearchResult:
     """Search outward from every source at once.
 
@@ -53,24 +61,41 @@ def multi_source_bfs(
     ----------
     indptr, indices : numpy.ndarray
         CSR structure; row ``v`` lists the nodes one hop from ``v``.
-    sources : numpy.ndarray of bool
-        Positional mask of the start nodes, which are at distance 0.
+    sources : numpy.ndarray of bool or int
+        Positional mask of the start nodes, which are at distance 0, or
+        their positions.
     max_hops : int, optional
         Stop after this many layers. ``None`` searches until the frontier
         empties.
+    workspace : Workspace, optional
+        Ignored; this engine allocates its result.
+    max_entries : int, optional
+        Budget of adjacency entries. The search stops once it has read this
+        many, at the end of a layer here (the compiled engine stops inside
+        it), and reports itself truncated if nodes remained to expand. Every
+        label is exact; nodes beyond `layers` hops may be unlabeled.
+    transpose : tuple of numpy.ndarray, optional
+        Ignored; this engine always expands the frontier.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------
     SearchResult
     """
-    distance = np.full(len(sources), UNREACHED, dtype=np.int64)
-    frontier = np.flatnonzero(sources)
+    n = len(indptr) - 1
+    distance = np.full(n, UNREACHED, dtype=np.int64)
+    frontier = np.unique(source_positions(sources))
     distance[frontier] = 0
-    limit = len(sources) if max_hops is None else max_hops
+    limit = n if max_hops is None else max_hops
     edges_scanned = 0
     layer = 0
-    dense_above = max(1, len(sources) // DENSE_FRONTIER_RATIO)
+    dense_above = max(1, n // DENSE_FRONTIER_RATIO)
+    truncated = False
     while layer < limit and len(frontier):
+        if max_entries is not None and edges_scanned >= max_entries:
+            truncated = True
+            break
         reached = neighbors(indptr, indices, frontier)
         edges_scanned += len(reached)
         layer += 1
@@ -82,7 +107,9 @@ def multi_source_bfs(
         else:
             frontier = np.unique(fresh)
             distance[frontier] = layer
-    return SearchResult(distance=distance, edges_scanned=edges_scanned, layers=layer)
+    return SearchResult(
+        distance=distance, edges_scanned=edges_scanned, layers=layer, truncated=truncated
+    )
 
 
 def per_candidate_bfs(
@@ -93,6 +120,8 @@ def per_candidate_bfs(
     max_hops: int | None = None,
     forward_hops: int | None = None,
     reach_only: bool = False,
+    workspace: Workspace | None = None,
+    threads: int = 1,
 ) -> CandidateResult:
     """Search separately from each candidate toward labeled nodes.
 
@@ -122,6 +151,10 @@ def per_candidate_bfs(
         Stop at the first labeled node found. The reported distance is then
         only an upper bound, but whether it is within `max_hops` is exact,
         which is all a reach query needs.
+    workspace : Workspace, optional
+        Ignored; this engine needs no scratch space between searches.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------
@@ -136,7 +169,10 @@ def per_candidate_bfs(
         seen: npt.NDArray[np.integer] = np.array([v])
         frontier = seen
         layer = 0
-        while layer < depth and layer + 1 < best and len(frontier):
+        # Labels deeper than a split's depth may be present; only one within
+        # the limit settles a reach query.
+        settled = reach_only and best <= total
+        while not settled and layer < depth and layer + 1 < best and len(frontier):
             reached = neighbors(indptr, indices, frontier)
             edges_scanned += len(reached)
             layer += 1
@@ -145,7 +181,7 @@ def per_candidate_bfs(
             known = known[known != UNREACHED]
             if len(known):
                 best = min(best, layer + int(known.min()))
-                if reach_only:
+                if reach_only and best <= total:
                     break
             seen = np.union1d(seen, frontier)
         if best <= total:
@@ -216,6 +252,7 @@ def count_from_candidates(
     is_anchor: BoolArray,
     candidates: IndexArray,
     limits: IndexArray,
+    threads: int = 1,
 ) -> CountResult:
     """Count the anchors within each hop limit of each candidate.
 
@@ -231,6 +268,8 @@ def count_from_candidates(
         Positions to count for.
     limits : numpy.ndarray of int
         Hop limits, sorted ascending.
+    threads : int, default 1
+        Ignored; this engine is single-threaded.
 
     Returns
     -------
@@ -248,6 +287,29 @@ def count_from_candidates(
     return CountResult(counts=counts, edges_scanned=scanned)
 
 
+def weak_components(indptr: IndexArray, indices: IndexArray) -> DistanceArray:
+    """Weakly connected component of every node, numbered from 0.
+
+    Parameters
+    ----------
+    indptr, indices : numpy.ndarray
+        CSR structure of the directed adjacency.
+
+    Returns
+    -------
+    numpy.ndarray of int64
+    """
+    n = len(indptr) - 1
+    adjacency = sp.csr_array((np.ones(len(indices), dtype=np.int8), indices, indptr), shape=(n, n))
+    _, labels = connected_components(adjacency, directed=True, connection="weak")
+    return labels.astype(np.int64)
+
+
 ENGINE = Engine(
-    "numpy", multi_source_bfs, per_candidate_bfs, count_from_anchors, count_from_candidates
+    "numpy",
+    multi_source_bfs,
+    per_candidate_bfs,
+    count_from_anchors,
+    count_from_candidates,
+    weak_components,
 )

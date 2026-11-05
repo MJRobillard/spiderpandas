@@ -1,0 +1,8 @@
+anchors,n_anchors,candidates,n_candidates,k,exposed,spiderpandas_ms,prepared_ms,fastest_other_route,fastest_other_ms,speedup,prepared_speedup
+uniform 0.1%,4847,random,1000,2,223,6.39,0.84,"igraph per-candidate, component-filtered",142.54,22.32,169.77
+uniform 0.1%,4847,random,1000,3,657,9.68,1.76,"scipy dijkstra, depth-limited",2345.72,242.29,1334.8
+uniform 1.0%,48475,random,1000,2,539,19.0,4.06,igraph per-candidate,103.05,5.42,25.38
+uniform 1.0%,48475,random,1000,3,812,11.4,4.57,"scipy dijkstra, depth-limited",2556.17,224.16,559.46
+hubs 0.1%,4847,random,1000,2,424,10.62,4.77,"igraph per-candidate, component-filtered",107.75,10.15,22.6
+hubs 0.1%,4847,random,1000,3,768,9.77,7.95,"scipy dijkstra, depth-limited",2597.99,265.99,326.82
+clustered 0.1%,4847,random,1000,2,383,20.58,6.69,"igraph per-candidate, component-filtered",93.52,4.54,13.98

@@ -17,11 +17,25 @@ def _validate_engine(value: Any) -> None:
         raise ValueError(f"compute.engine must be one of {list(ENGINE_NAMES)}, got {value!r}")
 
 
+def _validate_threads(value: Any) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"compute.threads must be a positive integer, got {value!r}")
+
+
+def _validate_adaptive(value: Any) -> None:
+    if not isinstance(value, bool):
+        raise ValueError(f"planner.adaptive must be True or False, got {value!r}")
+
+
 _DEFAULTS: dict[str, Any] = {
     "compute.engine": os.environ.get("SPIDERPANDAS_ENGINE", "auto"),
+    "compute.threads": 1,
+    "planner.adaptive": False,
 }
 _VALIDATORS: dict[str, Callable[[Any], None]] = {
     "compute.engine": _validate_engine,
+    "compute.threads": _validate_threads,
+    "planner.adaptive": _validate_adaptive,
 }
 for _key, _value in _DEFAULTS.items():
     _VALIDATORS[_key](_value)
@@ -41,11 +55,25 @@ def get_option(key: str) -> Any:
     key : str
         Option name. Available options:
 
-        ``compute.engine`` : {"auto", "numpy", "numba"}, default "auto"
+        ``compute.engine`` : {"auto", "numpy", "numba", "rust"}, default "auto"
             Engine that runs graph searches. ``"auto"`` uses ``"numba"`` when
             it is installed (``pip install "spiderpandas[fast]"``) and
-            ``"numpy"`` otherwise. The environment variable
+            ``"numpy"`` otherwise; ``"rust"``, single-threaded, is opt-in
+            where its extension is built. The environment variable
             ``SPIDERPANDAS_ENGINE`` sets the default.
+
+        ``compute.threads`` : int, default 1
+            Threads the numba engine may use for the large layers of a
+            search from the anchors. The default keeps every search
+            single-threaded. Values above Numba's thread count
+            (``NUMBA_NUM_THREADS``) use that many.
+
+        ``planner.adaptive`` : bool, default False
+            Experimental. Let a query planned with ``strategy="auto"``
+            switch to a deeper split while it runs, when searches from the
+            candidates find anchors much less often than planned. Answers
+            are the same either way; the batching it needs costs about 20%
+            on queries that never switch (``docs/theory.md`` section 6).
 
     Returns
     -------

@@ -193,6 +193,13 @@ class TestSelections:
         flags["Francis"] = None
         assert list(small.members(flags)) == self.grounded
 
+    def test_index_of_ids(self, small):
+        assert list(small.members(pd.Index(["Jamie", "Malcolm"]))) == self.grounded
+
+    def test_index_with_unknown_id_is_rejected(self, small):
+        with pytest.raises(KeyError, match="'Otto'"):
+            small.members(pd.Index(["Jamie", "Otto"]))
+
     def test_series_with_foreign_index_is_rejected(self, small):
         positional = pd.Series([False, False, True, False, True])  # RangeIndex, not node ids
         with pytest.raises(ValueError, match="indexed by node id"):

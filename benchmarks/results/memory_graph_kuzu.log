@@ -1,0 +1,13 @@
+load 11.2 s
+  random k=2 kuzu forward: 5491.1 ms (matches spiderpandas)
+  random k=2 kuzu backward: 14693.1 ms (matches spiderpandas)
+  random k=3 kuzu forward: 23381.2 ms (matches spiderpandas)
+  random k=3 kuzu backward: 34590.5 ms (matches spiderpandas)
+  random k=4 kuzu forward: Interrupted.
+  random k=4 kuzu backward: Interrupted.
+  sample k=2 kuzu forward: 17918.2 ms (matches spiderpandas)
+  sample k=2 kuzu backward: 8747.9 ms (matches spiderpandas)
+  sample k=3 kuzu forward: 44294.6 ms (matches spiderpandas)
+  sample k=3 kuzu backward: 26743.4 ms (matches spiderpandas)
+  sample k=4 kuzu forward: Interrupted.
+  sample k=4 kuzu backward: Interrupted.

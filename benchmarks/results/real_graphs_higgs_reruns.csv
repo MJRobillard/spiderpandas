@@ -1,0 +1,208 @@
+run,dataset,workload,route,query_s,anchors,n_anchors,candidates,n_candidates,k,exposed,plan,isolated,setup_s
+1,higgs,one-off,igraph,13.590421075998163,,,,,,,,,
+1,higgs,one-off,networkit,2.021789200000057,,,,,,,,,
+1,higgs,one-off,rustworkx,6.635814287001267,,,,,,,,,
+1,higgs,one-off,scipy,0.4153811970027163,,,,,,,,,
+1,higgs,one-off,spiderpandas components,0.1718498930058558,,,,,,,,,
+1,higgs,one-off,igraph components,1.1838529750020823,,,,,,,,,
+1,higgs,one-off,spiderpandas prepare_anchors,0.1699271379984566,uniform 0.1%,,,,,,,,
+1,higgs,subset,spiderpandas,0.0016084330054582,uniform 0.1%,456.0,random,1000.0,2.0,507.0,bidirectional h=1,0.0,
+1,higgs,subset,spiderpandas prepared,0.0006215249959495,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,
+1,higgs,subset,igraph per-candidate,0.2212510949975694,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",0.22212515600404,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,igraph super-source,0.0665602940061944,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,19.88537022800301
+1,higgs,subset,networkit reverse BFS,0.2975608569977339,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0014247540020733
+1,higgs,subset,"scipy dijkstra, depth-limited",0.1631173310015583,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,5.391372067002521,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,7.477880366001045,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,igraph per-anchor union,0.0951102780018118,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+1,higgs,subset,spiderpandas,0.0018194840013165,uniform 0.1%,456.0,random,1000.0,3.0,968.0,bidirectional h=1,0.0,
+1,higgs,subset,spiderpandas prepared,0.0013094090027152,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,
+1,higgs,subset,igraph per-candidate,6.071795324001869,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",6.929126069000631,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,subset,igraph super-source,0.5366992839990417,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,19.80813180700352
+1,higgs,subset,networkit reverse BFS,0.312623812998936,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0009935259949997
+1,higgs,subset,"scipy dijkstra, depth-limited",0.2774141949994373,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,5.2488721379995695,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,24.2108225530028,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,subset,igraph per-anchor union,3.954897194998921,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+1,higgs,one-off,spiderpandas prepare_anchors,0.0025769529966055,uniform 1.0%,,,,,,,,
+1,higgs,subset,spiderpandas,0.0031829469953663,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,candidates h=0,0.0,
+1,higgs,subset,spiderpandas prepared,0.0013789709992124,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,
+1,higgs,subset,igraph per-candidate,0.2227993639971828,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",0.2141635240041068,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,igraph super-source,0.3247048029952566,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,19.47211971799697
+1,higgs,subset,networkit reverse BFS,0.2466813999999431,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0060893569971085
+1,higgs,subset,"scipy dijkstra, depth-limited",0.2173945629983791,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,5.017110385000706,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,7.690505363003467,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,igraph per-anchor union,1.558617720998882,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+1,higgs,subset,spiderpandas,0.0029077680010232,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,candidates h=0,0.0,
+1,higgs,subset,spiderpandas prepared,0.0015752839972265,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,
+1,higgs,subset,igraph per-candidate,6.821161030995427,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",6.670267977999174,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,subset,igraph super-source,0.7926956439987407,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,17.603482432998135
+1,higgs,subset,networkit reverse BFS,0.1990458770014811,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0066101839984185
+1,higgs,subset,"scipy dijkstra, depth-limited",0.2462754329972085,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,4.709822407996398,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,23.314398811999126,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,subset,igraph per-anchor union,43.73324122199847,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+1,higgs,one-off,spiderpandas prepare_anchors,0.0007677840039832,hubs 0.1%,,,,,,,,
+1,higgs,subset,spiderpandas,0.0017850419972091,hubs 0.1%,456.0,random,1000.0,2.0,972.0,candidates h=0,0.0,
+1,higgs,subset,spiderpandas prepared,0.0009607180036255,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,
+1,higgs,subset,igraph per-candidate,0.2028649670028244,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",0.2008754269991186,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,igraph super-source,0.3717457919992739,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,16.581355205002183
+1,higgs,subset,networkit reverse BFS,0.217166456997802,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0009609199987608
+1,higgs,subset,"scipy dijkstra, depth-limited",0.2206075880021671,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,5.019312707001518,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,4.994729603997257,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,igraph per-anchor union,3.161099791999732,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+1,higgs,subset,spiderpandas,0.0018548400039435,hubs 0.1%,456.0,random,1000.0,3.0,996.0,candidates h=0,0.0,
+1,higgs,subset,spiderpandas prepared,0.0011882559992955,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,
+1,higgs,subset,igraph per-candidate,6.824060315993847,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+1,higgs,subset,"igraph per-candidate, component-filtered",6.954318926000269,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+1,higgs,subset,igraph super-source,0.6568476039974485,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,19.643078027002048
+1,higgs,subset,networkit reverse BFS,0.253864115999022,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.000795364001533
+1,higgs,subset,"scipy dijkstra, depth-limited",0.3033921129972441,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+1,higgs,subset,rustworkx BFS layers,6.081801321000967,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+1,higgs,subset,scipy per-candidate dijkstra,22.163245859999734,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+1,higgs,subset,igraph per-anchor union,42.48417703599989,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,one-off,igraph,13.561728387001494,,,,,,,,,
+2,higgs,one-off,networkit,1.3944784550039913,,,,,,,,,
+2,higgs,one-off,rustworkx,4.707697157005896,,,,,,,,,
+2,higgs,one-off,scipy,0.5401165919975028,,,,,,,,,
+2,higgs,one-off,spiderpandas components,0.1784502370064729,,,,,,,,,
+2,higgs,one-off,igraph components,1.0873072019967367,,,,,,,,,
+2,higgs,one-off,spiderpandas prepare_anchors,0.1607623329982743,uniform 0.1%,,,,,,,,
+2,higgs,subset,spiderpandas,0.0014692879994981,uniform 0.1%,456.0,random,1000.0,2.0,507.0,bidirectional h=1,0.0,
+2,higgs,subset,spiderpandas prepared,0.0009060140000656,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,
+2,higgs,subset,igraph per-candidate,0.2194934869985445,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",0.2196062310031266,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,igraph super-source,0.0556936790017061,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,19.759273123010644
+2,higgs,subset,networkit reverse BFS,0.232175503995677,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0012991420007892
+2,higgs,subset,"scipy dijkstra, depth-limited",0.1354143720018328,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,5.610790781000105,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,7.337405815997043,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,igraph per-anchor union,0.0943103299941867,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+2,higgs,subset,spiderpandas,0.0020827210028073,uniform 0.1%,456.0,random,1000.0,3.0,968.0,bidirectional h=1,0.0,
+2,higgs,subset,spiderpandas prepared,0.0010728229972301,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,
+2,higgs,subset,igraph per-candidate,5.76375361999817,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",5.703648110997165,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,subset,igraph super-source,0.6045226089991047,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,20.421013316998145
+2,higgs,subset,networkit reverse BFS,0.2332306530006462,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0006694620024063
+2,higgs,subset,"scipy dijkstra, depth-limited",0.2381011519973981,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,5.7788123749996885,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,22.66320217199973,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,subset,igraph per-anchor union,4.288202032999834,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+2,higgs,one-off,spiderpandas prepare_anchors,0.0011107960017398,uniform 1.0%,,,,,,,,
+2,higgs,subset,spiderpandas,0.0033067830008803,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,candidates h=0,0.0,
+2,higgs,subset,spiderpandas prepared,0.001672275000601,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,
+2,higgs,subset,igraph per-candidate,0.2094462489985744,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",0.2128279419994214,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,igraph super-source,0.3637143439991632,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,19.83126836100564
+2,higgs,subset,networkit reverse BFS,0.2088886280034785,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0095216309928218
+2,higgs,subset,"scipy dijkstra, depth-limited",0.2102342669968493,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,5.246343756996794,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,7.6434786969985,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,igraph per-anchor union,1.7250939369987464,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+2,higgs,subset,spiderpandas,0.0030961249940446,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,candidates h=0,0.0,
+2,higgs,subset,spiderpandas prepared,0.0027972999960184,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,
+2,higgs,subset,igraph per-candidate,5.3871892009992735,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",5.337863973996718,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,subset,igraph super-source,0.8508330260010553,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,20.047731041006045
+2,higgs,subset,networkit reverse BFS,0.2174237649960559,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0068517799954861
+2,higgs,subset,"scipy dijkstra, depth-limited",0.2554143529996509,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,5.690971417003311,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,22.768162103995564,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,subset,igraph per-anchor union,46.2260202519974,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+2,higgs,one-off,spiderpandas prepare_anchors,0.0039726889954181,hubs 0.1%,,,,,,,,
+2,higgs,subset,spiderpandas,0.0024976109998533,hubs 0.1%,456.0,random,1000.0,2.0,972.0,candidates h=0,0.0,
+2,higgs,subset,spiderpandas prepared,0.0012974569981452,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,
+2,higgs,subset,igraph per-candidate,0.2212261909953667,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",0.2197195720000309,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,igraph super-source,0.4606264890026068,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,18.1638748270052
+2,higgs,subset,networkit reverse BFS,0.2336748810048448,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0009724979972816
+2,higgs,subset,"scipy dijkstra, depth-limited",0.2275308730022516,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,6.069764453000971,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,5.174544606998097,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,igraph per-anchor union,4.067770071997074,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+2,higgs,subset,spiderpandas,0.0016861350013641,hubs 0.1%,456.0,random,1000.0,3.0,996.0,candidates h=0,0.0,
+2,higgs,subset,spiderpandas prepared,0.0009635850001359,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,
+2,higgs,subset,igraph per-candidate,5.479699121999147,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,subset,"igraph per-candidate, component-filtered",5.42996441199648,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,subset,igraph super-source,0.7077849689958384,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,17.584510477005097
+2,higgs,subset,networkit reverse BFS,0.2138528279974707,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0014728030000696
+2,higgs,subset,"scipy dijkstra, depth-limited",0.2434920909945503,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,subset,rustworkx BFS layers,5.861540125995816,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,subset,scipy per-candidate dijkstra,20.713060121001035,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+2,higgs,subset,igraph per-anchor union,47.9772742149944,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,one-off,igraph,13.892005310000968,,,,,,,,,
+3,higgs,one-off,networkit,1.229752514998836,,,,,,,,,
+3,higgs,one-off,rustworkx,4.899096749999444,,,,,,,,,
+3,higgs,one-off,scipy,0.5439405759971123,,,,,,,,,
+3,higgs,one-off,spiderpandas components,0.1631395010044798,,,,,,,,,
+3,higgs,one-off,igraph components,1.2805002050008625,,,,,,,,,
+3,higgs,one-off,spiderpandas prepare_anchors,0.1644736099988222,uniform 0.1%,,,,,,,,
+3,higgs,subset,spiderpandas,0.0020319649993325,uniform 0.1%,456.0,random,1000.0,2.0,507.0,bidirectional h=1,0.0,
+3,higgs,subset,spiderpandas prepared,0.0007165950009948,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,
+3,higgs,subset,igraph per-candidate,0.2270425440001418,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",0.2099045739960274,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,igraph super-source,0.0563294880048488,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,18.14989002800576
+3,higgs,subset,networkit reverse BFS,0.2144657909957459,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0011902670084964
+3,higgs,subset,"scipy dijkstra, depth-limited",0.13524445600342,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.299366257997463,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,7.429505952000909,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,igraph per-anchor union,0.0868283259987947,uniform 0.1%,456.0,random,1000.0,2.0,507.0,,,0.0
+3,higgs,subset,spiderpandas,0.0016006680016289,uniform 0.1%,456.0,random,1000.0,3.0,968.0,bidirectional h=1,0.0,
+3,higgs,subset,spiderpandas prepared,0.0007920630014268,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,
+3,higgs,subset,igraph per-candidate,5.567020508002315,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",5.53705209299369,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,subset,igraph super-source,0.5532555340032559,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,17.266962807996606
+3,higgs,subset,networkit reverse BFS,0.2175998689999687,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0011199309956282
+3,higgs,subset,"scipy dijkstra, depth-limited",0.2285339270019903,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.274994205996336,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,22.762942364999617,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,subset,igraph per-anchor union,4.117299645004096,uniform 0.1%,456.0,random,1000.0,3.0,968.0,,,0.0
+3,higgs,one-off,spiderpandas prepare_anchors,0.0009114790009334,uniform 1.0%,,,,,,,,
+3,higgs,subset,spiderpandas,0.0034382300000288,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,candidates h=0,0.0,
+3,higgs,subset,spiderpandas prepared,0.001426098999218,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,
+3,higgs,subset,igraph per-candidate,0.211150181996345,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",0.2061590869998326,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,igraph super-source,0.4727043559978483,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,18.432631620999015
+3,higgs,subset,networkit reverse BFS,0.2084166370041202,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0069044689953443
+3,higgs,subset,"scipy dijkstra, depth-limited",0.2121163979973062,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.51520967399847,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,7.849990971000807,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,igraph per-anchor union,1.6512705139975878,uniform 1.0%,4566.0,random,1000.0,2.0,923.0,,,0.0
+3,higgs,subset,spiderpandas,0.0033175339995068,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,candidates h=0,0.0,
+3,higgs,subset,spiderpandas prepared,0.001730015996145,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,
+3,higgs,subset,igraph per-candidate,5.378795232994889,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",5.391756357996201,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,subset,igraph super-source,0.7225124719989253,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,18.95557741799712
+3,higgs,subset,networkit reverse BFS,0.2037858439944102,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0075012790039181
+3,higgs,subset,"scipy dijkstra, depth-limited",0.2443299290025606,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.269406819999858,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,24.25185482300003,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,subset,igraph per-anchor union,56.36287804199674,uniform 1.0%,4566.0,random,1000.0,3.0,995.0,,,0.0
+3,higgs,one-off,spiderpandas prepare_anchors,0.0013994420005474,hubs 0.1%,,,,,,,,
+3,higgs,subset,spiderpandas,0.00159440599964,hubs 0.1%,456.0,random,1000.0,2.0,972.0,candidates h=0,0.0,
+3,higgs,subset,spiderpandas prepared,0.0006629159979638,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,
+3,higgs,subset,igraph per-candidate,0.2387217020004755,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",0.2283435200006351,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,igraph super-source,0.724326130002737,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,17.12755803399341
+3,higgs,subset,networkit reverse BFS,0.2023722300000372,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0010751279987744
+3,higgs,subset,"scipy dijkstra, depth-limited",0.2020996649953303,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.617786001996137,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,5.03291090199491,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,igraph per-anchor union,3.4547944299993105,hubs 0.1%,456.0,random,1000.0,2.0,972.0,,,0.0
+3,higgs,subset,spiderpandas,0.0014933370039216,hubs 0.1%,456.0,random,1000.0,3.0,996.0,candidates h=0,0.0,
+3,higgs,subset,spiderpandas prepared,0.0008964720036601,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,
+3,higgs,subset,igraph per-candidate,5.048305075004464,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,subset,"igraph per-candidate, component-filtered",5.16053599499719,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,subset,igraph super-source,0.8348753309983294,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,17.08610138000222
+3,higgs,subset,networkit reverse BFS,0.2412964140021358,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0009928739964379
+3,higgs,subset,"scipy dijkstra, depth-limited",0.2216419789983774,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,subset,rustworkx BFS layers,5.570101309000165,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,subset,scipy per-candidate dijkstra,21.222640723004588,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0
+3,higgs,subset,igraph per-anchor union,46.423019034999015,hubs 0.1%,456.0,random,1000.0,3.0,996.0,,,0.0

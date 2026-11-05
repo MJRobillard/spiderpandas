@@ -86,3 +86,29 @@ def count_walks(
         return sum(walks_from(u, remaining - 1) for u in adj[v])
 
     return [walks_from(v, k) for v in range(n)]
+
+
+def path_nodes(
+    n: int,
+    edges: Sequence[Edge],
+    sources: Sequence[bool],
+    targets: Sequence[bool],
+    max_hops: int | None,
+    direction: str = "out",
+) -> list[bool]:
+    """Whether some source reaches each node and it reaches some target, within ``max_hops``."""
+    g = _digraph(n, edges, direction)
+    lengths = dict(nx.all_pairs_shortest_path_length(g))
+    limit = 2 * n if max_hops is None else max_hops  # d(S, v) + d(v, T) < 2n
+    return [
+        any(
+            sources[s]
+            and targets[t]
+            and v in lengths[s]
+            and t in lengths[v]
+            and lengths[s][v] + lengths[v][t] <= limit
+            for s in range(n)
+            for t in range(n)
+        )
+        for v in range(n)
+    ]
